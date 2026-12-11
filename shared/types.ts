@@ -140,7 +140,7 @@ export interface AiJob {
 
 // ---------- student routes ----------
 // GET  /tests -> TestSummary[] (published + inside availability window)
-// GET  /tests/:id -> TestSummary & {instructions, sections:{name,questionCount,durationMin,maxAttempted}[]}
+// GET  /tests/:id -> TestDetail
 // POST /tests/:id/attempts -> {attemptId}  (resumes the IN_PROGRESS one if it exists; enforces maxAttempts/window)
 // GET  /attempts -> AttemptSummary[] (mine)
 // GET  /attempts/:id -> AttemptView  (finalizes + scores it first if deadline passed)
@@ -161,6 +161,14 @@ export interface TestSummary {
   availableUntil: string | null;
   maxAttempts: number | null;
   myAttempts?: number;
+}
+
+export interface TestDetail extends TestSummary {
+  instructions: string;
+  sectionTimed: boolean;
+  calculator: boolean;
+  markedAnsweredCounts: boolean;
+  sections: { name: string; questionCount: number; durationMin: number | null; maxAttempted: number | null }[];
 }
 
 /** Question as sent to a candidate during an attempt. NEVER includes correct/solution. */

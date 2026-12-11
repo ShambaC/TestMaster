@@ -1,5 +1,36 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import type { AuthResult } from "@tm/shared";
+import { prisma } from "../db.ts";
+import { HttpError, requireAuth, signToken } from "../auth.ts";
 
 const r = Router();
-// TODO(agent): implement per shared/types.ts
+const email = z.string().trim().toLowerCase().pipe(z.email());
+
+const result = (u: { id: string; email: string; name: string; role: "STUDENT" | "ADMIN" }): AuthResult => ({
+  token: signToken({ id: u.id, role: u.role, name: u.name }),
+  user: { id: u.id, email: u.email, name: u.name, role: u.role },
+});
+
+r.post("/register", async (req, res) => {
+  const b = z.object({ name: z.string().trim().min(1), email, password: z.string().min(6) }).parse(req.body);
+  if (await prisma.user.findUnique({ where: { email: b.email } })) throw new HttpError(409, "Email already registered");
+  const user = await prisma.user.create({ data: { name: b.name, email: b.email, passwordHash: await bcrypt.hash(b.password, 10) } });
+  res.json(result(user));
+});
+
+r.post("/login", async (req, res) => {
+  const b = z.object({ email, password: z.string() }).parse(req.body);
+  const user = await prisma.user.findUnique({ where: { email: b.email } });
+  if (!user || !(await bcrypt.compare(b.password, user.passwordHash))) throw new HttpError(401, "Invalid email or password");
+  res.json(result(user));
+});
+
+r.get("/me", requireAuth, async (req, res) => {
+  const u = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!u) throw new HttpError(401, "Account no longer exists");
+  res.json(result(u).user);
+});
+
 export default r;

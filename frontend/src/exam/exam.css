@@ -1,0 +1,158 @@
+/* TCS iON exam UI. Every selector hangs off a tcs- class: this file stays loaded after the exam route unmounts. */
+.tcs-root { position: fixed; inset: 0; display: flex; flex-direction: column; background: #fff; font: 12px Arial, Helvetica, sans-serif; color: #222; user-select: none; -webkit-user-select: none; z-index: 1; }
+.tcs-root *, .tcs-root *::before, .tcs-root *::after { box-sizing: border-box; }
+.tcs-root button { font-family: inherit; cursor: pointer; }
+
+/* ---- header rows ---- */
+.tcs-banner { height: 50px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border-bottom: 1px solid #ddd; }
+.tcs-banner b { color: #6a2c91; text-transform: uppercase; font-size: 18px; letter-spacing: .5px; }
+.tcs-banner small { color: #3c9a2e; font-size: 11px; font-weight: bold; }
+.tcs-darkbar { height: 30px; flex: none; background: #363636; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+.tcs-yellow { color: #f7f64e; font-size: 12px; }
+.tcs-darkbar button { background: none; border: 0; color: #fff; font-weight: bold; font-size: 12px; margin-left: 14px; display: inline-flex; align-items: center; gap: 5px; }
+.tcs-ico { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: #fff; color: #363636; font: bold 11px Georgia, serif; align-items: center; justify-content: center; font-style: normal; }
+
+.tcs-main { flex: 1; min-height: 0; display: flex; position: relative; }
+.tcs-left { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.tcs-group { height: 45px; flex: none; background: #eee; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.tcs-gtab { display: inline-flex; align-items: center; gap: 6px; height: 29px; padding: 0 10px; background: #147eb3; border: 1px solid #147eb3; border-radius: 3px; color: #fff; font-size: 12px; }
+.tcs-calc-icon { background: none; border: 0; padding: 2px; }
+.tcs-secrow { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+.tcs-secrow b { font-size: 11.9px; color: #49525b; }
+.tcs-time { font-weight: bold; font-size: 14.4px; color: #333; }
+.tcs-tabs { height: 40px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 6px; border-top: 1px solid #ddd; }
+.tcs-tab { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid #c3c3c1; border-radius: 3px; background: #fff; color: #147eb3; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.tcs-tab.tcs-active { background: #147eb3; border-color: #147eb3; color: #fff; font-weight: bold; }
+.tcs-tab.tcs-locked { opacity: .5; cursor: not-allowed; }
+
+/* "i" info icon + hover popover */
+.tcs-info { position: relative; display: inline-flex; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #147eb3; border: 1px solid #147eb3; font: bold 10px Georgia, serif; align-items: center; justify-content: center; cursor: default; }
+.tcs-pop { display: none; position: absolute; top: 18px; left: -10px; z-index: 30; width: 230px; background: #e5f6fd; border: 1px solid #9cc9e0; color: #222; font: 12px Arial, sans-serif; text-align: left; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.tcs-info:hover .tcs-pop { display: block; }
+.tcs-pop-title { display: block; background: #147eb3; color: #fff; font-weight: bold; padding: 5px 8px; }
+.tcs-pop-row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
+
+.tcs-qtype { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-top: 1px solid #c3c3c1; border-bottom: 1px solid #c3c3c1; }
+.tcs-qtype b:first-child { font-size: 13px; }
+.tcs-qtype span { font-size: 11px; }
+.tcs-green-t { color: #3c9a2e; }
+.tcs-red-t { color: #d6331b; }
+.tcs-qno { height: 28px; flex: none; display: flex; align-items: center; padding-left: 5px; font-size: 15px; font-weight: 900; color: #000; border-bottom: 1px solid #c3c3c1; }
+
+/* ---- question ---- */
+.tcs-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 40px; }
+.tcs-qtext { font-family: "Times New Roman", Times, serif; font-size: 16.5px; line-height: 1.45; }
+.tcs-qtext p { margin: 0 0 8px; }
+.tcs-qtext img { max-width: 100%; }
+.tcs-opt { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0 8px 6px; cursor: pointer; }
+.tcs-opt input { margin-top: 5px; flex: none; }
+.tcs-opt .tcs-qtext p { margin: 0; }
+.tcs-scroll { position: absolute; right: 18px; bottom: 66px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #147eb3; color: #fff; font-size: 12px; padding: 0; }
+
+.tcs-nat { margin-top: 12px; }
+.tcs-nat-input { width: 150px; height: 26px; border: 1px solid #999; padding: 0 4px; font-size: 14px; }
+.tcs-keypad { display: grid; grid-template-columns: repeat(3, 30px); gap: 3px; width: max-content; margin-top: 6px; padding: 6px; background: #eee; border: 1px solid #ccc; }
+.tcs-key { height: 28px; border: 1px solid #aaa; border-radius: 2px; background: linear-gradient(#fafafa, #ddd); font-size: 12px; padding: 0; }
+.tcs-key:active { background: #ccc; }
+.tcs-key-wide { grid-column: span 3; }
+.tcs-keypad .tcs-key:nth-last-child(2) { grid-column: span 2; } /* → fills the row */
+
+.tcs-btnbar { height: 56px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-top: 1px solid #c3c3c1; }
+.tcs-btnbar span { display: flex; gap: 6px; }
+.tcs-btn { height: 39px; padding: 0 12px; background: #fff; border: 1px solid #c8c8c8; border-radius: 2px; color: #252525; font-size: 14.4px; }
+.tcs-btn:hover:not(:disabled) { background: #f3f3f3; }
+.tcs-btn-blue, .tcs-btn-blue:hover:not(:disabled) { background: #147eb3; color: #fff; border-color: #333; }
+.tcs-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- right column ---- */
+.tcs-palette { width: 250px; flex: none; display: flex; flex-direction: column; border-left: 1px solid #c3c3c1; min-height: 0; }
+.tcs-profile { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px; background: #f8fbff; }
+.tcs-photo { width: 89px; height: 99px; border: 1px solid #c3c3c1; flex: none; }
+.tcs-profile .tcs-photo { width: 70px; height: 78px; }
+.tcs-cand { font-size: 17px; font-weight: bold; color: #2c363f; word-break: break-word; }
+.tcs-legend { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 4px; padding: 8px 6px; font-size: 12px; color: #262626; }
+.tcs-legend-item { display: flex; align-items: center; gap: 5px; }
+.tcs-legend-item.tcs-wide { grid-column: span 2; }
+.tcs-pal-sec { flex: none; height: 31px; line-height: 31px; padding-left: 14px; background: #147eb3; color: #fff; font-size: 16px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcs-choose { flex: none; height: 26px; line-height: 26px; padding-left: 8px; background: #e5f6fd; font-weight: bold; }
+.tcs-grid { flex: 1; min-height: 0; overflow-y: auto; background: #e5f6fd; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 50px; gap: 6px 4px; padding: 4px 8px 10px; align-content: start; }
+.tcs-qbtn { position: relative; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; }
+.tcs-qbtn:hover::after { content: attr(data-tip); position: absolute; top: 100%; left: 50%; transform: translateX(-50%); z-index: 5; background: #000; color: #fff; font-size: 11px; padding: 3px 6px; white-space: nowrap; border-radius: 2px; pointer-events: none; }
+.tcs-qbtn:nth-child(4n+1):hover::after { left: 0; transform: none; }
+.tcs-qbtn:nth-child(4n):hover::after { left: auto; right: 0; transform: none; }
+.tcs-submit-area { flex: none; padding: 8px; text-align: center; background: #fff; border-top: 1px solid #c3c3c1; }
+.tcs-submit { width: 87px; }
+.tcs-handle { position: absolute; top: 50%; right: 250px; transform: translateY(-50%); width: 17px; height: 48px; padding: 0; border: 0; background: #000; color: #fff; font-weight: bold; z-index: 4; border-radius: 3px 0 0 3px; }
+.tcs-handle-closed { right: 0; }
+
+/* ---- palette shapes ---- */
+.tcs-shape { --cut: 11px; position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 45px; height: 40px; color: #fff; font-size: 15.6px; line-height: 1; }
+.tcs-shape.tcs-sm { --cut: 7px; width: 29px; height: 26px; font-size: 12px; }
+.tcs-not_visited { background: linear-gradient(#f4f4f4, #dcdcdc); border: 1px solid #b5b5b5; border-radius: 3px; color: #474747; }
+.tcs-not_answered { background: linear-gradient(#f05a28, #c4300e); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.tcs-answered { background: linear-gradient(#7ac943, #3f9b13); clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut)); }
+.tcs-marked, .tcs-answered_marked { background: linear-gradient(#8a5aa8, #5d2e82); border-radius: 50%; }
+.tcs-badge { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; background: #3f9b13; border: 1px solid #fff; color: #fff; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+.tcs-sm .tcs-badge { width: 11px; height: 11px; font-size: 7px; right: -3px; bottom: -3px; }
+
+.tcs-footer { height: 22px; flex: none; background: #617b8c; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; position: relative; }
+.tcs-net { position: absolute; right: 10px; font-style: italic; }
+
+/* ---- modals ---- */
+.tcs-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; user-select: none; }
+.tcs-modal { background: #fff; width: 960px; max-width: 94vw; max-height: 90vh; display: flex; flex-direction: column; border: 1px solid #147eb3; box-shadow: 0 4px 20px rgba(0,0,0,.4); }
+.tcs-modal-wide { width: 94vw; height: 90vh; }
+.tcs-modal-title { flex: none; display: flex; justify-content: space-between; align-items: center; background: #147eb3; color: #fff; font: bold 15px Arial, sans-serif; padding: 7px 10px; }
+.tcs-modal-close { background: none; border: 0; color: #fff; font-weight: bold; font-size: 13px; }
+.tcs-modal-body { flex: 1; overflow: auto; padding: 12px 16px; font-size: 13px; }
+.tcs-alert { background: #fff; width: 420px; border: 1px solid #147eb3; text-align: center; padding-bottom: 14px; font: 13px Arial, sans-serif; }
+.tcs-alert .tcs-modal-title { text-align: left; }
+.tcs-alert p { padding: 14px 18px; margin: 0; }
+.tcs-qp-note { color: #147eb3; font-size: 17px; font-weight: bold; margin: 0 0 10px; }
+.tcs-qp-sec { color: #147eb3; font-size: 18px; border-bottom: 1px solid #c3c3c1; padding-bottom: 4px; }
+.tcs-qp-q { padding: 8px 0; border-bottom: 1px dashed #ddd; }
+.tcs-qp-opt { margin-left: 16px; font-family: "Times New Roman", Times, serif; font-size: 15px; }
+.tcs-qp-opt p { margin: 2px 0; }
+.tcs-qp-meta { display: block; font-size: 11px; color: #444; margin-top: 4px; }
+.tcs-summary { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13px; }
+.tcs-summary th, .tcs-summary td { border: 1px solid #c3c3c1; padding: 6px 8px; text-align: center; }
+.tcs-summary th { background: #e5f6fd; }
+.tcs-center { text-align: center; }
+
+/* ---- calculator ---- */
+.tcs-calc { position: fixed; z-index: 40; width: 500px; background: #f3f3f3; border: 1px solid #4a90d9; box-shadow: 0 3px 12px rgba(0,0,0,.35); font: 12px Arial, sans-serif; }
+.tcs-calc-title { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(#6aa8e8, #4a90d9); color: #fff; font-weight: bold; padding: 4px 6px; cursor: move; }
+.tcs-calc-ctl { display: flex; gap: 3px; }
+.tcs-calc-ctl button { background: #fff; color: #333; border: 1px solid #999; border-radius: 2px; font-size: 11px; padding: 1px 6px; cursor: pointer; }
+.tcs-calc-help { padding: 6px; background: #fffbe5; border-bottom: 1px solid #ddd; }
+.tcs-calc-body { padding: 6px; }
+.tcs-calc-expr, .tcs-calc-res { background: #fff; border: 1px solid #aaa; text-align: right; padding: 3px 6px; overflow: hidden; white-space: nowrap; }
+.tcs-calc-expr { font-size: 12px; min-height: 22px; border-bottom: 0; }
+.tcs-calc-res { font-size: 18px; font-weight: bold; height: 30px; margin-bottom: 6px; }
+.tcs-calc-keys { display: grid; grid-template-columns: repeat(11, 1fr); grid-auto-rows: 28px; gap: 3px; }
+.tcs-calc-keys button { border: 1px solid #aaa; border-radius: 2px; background: linear-gradient(#fff, #e2e2e2); font-size: 12px; padding: 0; color: #222; }
+.tcs-calc-keys button:active { background: #ccc; }
+.tcs-calc-keys .tcs-red { background: linear-gradient(#f07a6a, #d6331b); color: #fff; }
+.tcs-calc-keys .tcs-green { background: linear-gradient(#7ac943, #3f9b13); color: #fff; font-size: 16px; }
+.tcs-span2 { grid-column: span 2; }
+.tcs-tall { grid-row: span 2; }
+.tcs-calc-deg { grid-column: span 5; display: flex; align-items: center; gap: 10px; padding-left: 6px; }
+
+/* ---- instructions pages ---- */
+.tcs-ins-main { flex: 1; min-height: 0; display: flex; }
+.tcs-ins-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tcs-ins-head { flex: none; background: #c9e9f7; color: #222; font-size: 16px; font-weight: bold; padding: 7px 12px; }
+.tcs-ins-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 18px; font-size: 13px; line-height: 1.5; user-select: text; }
+.tcs-ins-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid #c3c3c1; }
+.tcs-right { margin-left: auto; }
+.tcs-center-btn { margin: 0 auto; }
+.tcs-ins-profile { width: 250px; flex: none; border-left: 1px solid #c3c3c1; display: flex; flex-direction: column; align-items: center; padding-top: 16px; }
+.tcs-ins-profile .tcs-photo { width: 120px; height: 134px; }
+.tcs-ins-name { color: #147eb3; font-weight: bold; font-size: 16px; margin-top: 8px; text-align: center; padding: 0 6px; }
+.tcs-declare { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding-top: 10px; border-top: 1px solid #ddd; cursor: pointer; }
+.tcs-declare input { margin-top: 4px; flex: none; }
+.tcs-gi h3 { text-align: center; margin: 4px 0; font-size: 16px; }
+.tcs-gi ol { padding-left: 22px; }
+.tcs-gi li { margin: 4px 0; }
+.tcs-gi-legend { margin: 6px 0; border-collapse: collapse; }
+.tcs-gi-legend td { padding: 3px 8px 3px 0; }

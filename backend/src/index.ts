@@ -4,6 +4,7 @@ import path from "node:path";
 import fs from "node:fs";
 import bcrypt from "bcryptjs";
 import { ZodError } from "zod";
+import multer from "multer";
 import { prisma } from "./db.ts";
 import { HttpError } from "./auth.ts";
 import authRoutes from "./routes/auth.ts";
@@ -33,6 +34,7 @@ if (fs.existsSync(dist)) {
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  if (err instanceof multer.MulterError) return res.status(400).json({ error: err.message });
   if (err instanceof ZodError) return res.status(400).json({ error: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") });
   console.error(err);
   res.status(500).json({ error: "Server error" });

@@ -1,3 +1,80 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import type { AiImportParams, AiJob, AiSettings } from "@tm/shared";
+import { api } from "../api/client.ts";
+import { useApi } from "./useApi.ts";
+
 export default function AiImport() {
-  return <div>TODO AiImport</div>;
+  const settings = useApi<AiSettings>("/admin/settings");
+  const jobs = useApi<AiJob[]>("/admin/ai/jobs");
+  const [p, setP] = useState<AiImportParams>({ mode: "FULL" });
+  const [files, setFiles] = useState<File[]>([]);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fileEl = useRef<HTMLInputElement>(null);
+  const set = (k: keyof AiImportParams, v: string) => setP((o) => ({ ...o, [k]: v }));
+
+  const active = jobs.data?.some((j) => j.status === "PENDING" || j.status === "RUNNING");
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(jobs.reload, 4000);
+    return () => clearTimeout(t);
+  }, [active, jobs.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!files.length) return setErr("Choose at least one file.");
+    const fd = new FormData();
+    files.forEach((f) => fd.append("files", f));
+    for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== "" && (p.mode === "TOPIC" || (k !== "topics" && k !== "questionCount"))) fd.append(k, String(v));
+    setBusy(true); setErr("");
+    try {
+      await api("/admin/ai/import", { method: "POST", body: fd });
+      setFiles([]); if (fileEl.current) fileEl.current.value = "";
+      jobs.reload();
+    } catch (x) { setErr((x as Error).message); }
+    setBusy(false);
+  };
+
+  return (
+    <>
+      <h1>AI Import</h1>
+      {settings.data && !settings.data.hasKey && <p className="adm-warn">No Anthropic API key set. <Link to="/admin/settings">Add one in Settings</Link>.</p>}
+      <form className="adm-card adm-form" onSubmit={submit}>
+        <p className="adm-hint"><b>FULL</b>: copy the whole paper as a full test. <b>TOPIC</b>: build a short test on chosen topics from the paper.
+          Imports land as unpublished drafts; check flagged questions before publishing.</p>
+        <div className="adm-grid">
+          <label className="adm-field"><span>Mode</span>
+            <select value={p.mode} onChange={(e) => set("mode", e.target.value)}><option value="FULL">FULL - whole paper</option><option value="TOPIC">TOPIC - selected topics</option></select></label>
+          <label className="adm-field"><span>Title</span><input value={p.title ?? ""} onChange={(e) => set("title", e.target.value)} /></label>
+          {p.mode === "TOPIC" && <>
+            <label className="adm-field"><span>Topics</span><input value={p.topics ?? ""} onChange={(e) => set("topics", e.target.value)} placeholder="comma separated" /></label>
+            <label className="adm-field"><span>Question count</span><input type="number" min={1} value={p.questionCount ?? ""} onChange={(e) => set("questionCount", e.target.value)} /></label></>}
+          <label className="adm-field"><span>Duration (min)</span><input type="number" min={1} value={p.durationMin ?? ""} onChange={(e) => set("durationMin", e.target.value)} /></label>
+        </div>
+        <label className="adm-field"><span>Notes for the AI</span>
+          <textarea rows={3} value={p.notes ?? ""} onChange={(e) => set("notes", e.target.value)} placeholder="Marking scheme, where the answer key is..." /></label>
+        <label className="adm-field"><span>Files (PDF, PNG, JPG, WebP)</span>
+          <input ref={fileEl} type="file" multiple accept=".pdf,image/png,image/jpeg,image/webp" onChange={(e) => setFiles([...(e.target.files ?? [])])} /></label>
+        {err && <p className="adm-err" role="alert">{err}</p>}
+        <div><button className="adm-btn adm-primary" disabled={busy}>{busy ? "Uploading..." : "Start import"}</button></div>
+      </form>
+      <h2>Jobs</h2>
+      {jobs.err && <p className="adm-err" role="alert">{jobs.err}</p>}
+      <div className="adm-card adm-scroll">
+        <table className="adm-table">
+          <thead><tr><th>Created</th><th>Mode</th><th>Title / files</th><th>Status</th><th>Result</th></tr></thead>
+          <tbody>
+            {jobs.data?.map((j) => (
+              <tr key={j.id}><td>{new Date(j.createdAt).toLocaleString()}</td><td>{j.mode}</td>
+                <td>{j.params.title || j.params.fileNames.join(", ")}</td>
+                <td><span className={"adm-badge " + (j.status === "DONE" ? "adm-ok" : j.status === "FAILED" ? "adm-bad" : "")}>{j.status}</span></td>
+                <td>{j.status === "DONE" && j.testId ? <Link to={`/admin/tests/${j.testId}`}>Review test</Link> : j.status === "FAILED" ? <span className="adm-err">{j.error}</span> : ""}</td></tr>
+            ))}
+            {jobs.data?.length === 0 && <tr><td colSpan={5}>No imports yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }

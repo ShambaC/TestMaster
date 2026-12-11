@@ -1,5 +1,236 @@
 import { Router } from "express";
+import { z } from "zod";
+import type { AdminSection, AdminTest, AiSettings, NatRange, Option } from "@tm/shared";
+import { prisma } from "../db.ts";
+import { HttpError, requireAdmin } from "../auth.ts";
+import { attemptSummary, summaryInclude, testSummary } from "../lib/attempts.ts";
 
 const r = Router();
-// TODO(agent): implement per shared/types.ts
+r.use(requireAdmin);
+
+const iso = z.iso.datetime({ offset: true }).nullable().default(null);
+const settingsSchema = z.object({
+  title: z.string().trim().min(1).default("Untitled test"),
+  description: z.string().default(""),
+  instructions: z.string().default(""),
+  published: z.boolean().default(false),
+  tags: z.array(z.string()).default([]),
+  durationMin: z.number().int().min(1).default(180),
+  sectionTimed: z.boolean().default(false),
+  shuffleQuestions: z.boolean().default(false),
+  shuffleOptions: z.boolean().default(false),
+  calculator: z.boolean().default(false),
+  lockSubmitUntilEnd: z.boolean().default(false),
+  markedAnsweredCounts: z.boolean().default(true),
+  showResult: z.boolean().default(true),
+  showSolutions: z.boolean().default(true),
+  maxAttempts: z.number().int().min(1).nullable().default(null),
+  availableFrom: iso,
+  availableUntil: iso,
+});
+
+const questionSchema = z
+  .object({
+    id: z.string().optional(),
+    type: z.enum(["MCQ", "MSQ", "NAT"]),
+    text: z.string().default(""),
+    options: z.array(z.object({ id: z.string().min(1), text: z.string() })).default([]),
+    correct: z.union([z.array(z.string()), z.object({ min: z.number(), max: z.number() })]).default([]),
+    marks: z.number().min(0).default(1),
+    negMarks: z.number().min(0).default(0),
+    partialMarking: z.boolean().default(false),
+    solution: z.string().default(""),
+    topic: z.string().default(""),
+    needsFigure: z.boolean().default(false),
+    answerSource: z.enum(["KEY", "AI_SOLVED", "MANUAL"]).default("MANUAL"),
+    sourcePage: z.number().int().nullable().default(null),
+  })
+  .superRefine((q, ctx) => {
+    const bad = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (q.type === "NAT") {
+      const c = q.correct;
+      // [] = unkeyed draft (e.g. AI could not solve it); publishing is blocked by `unkeyed`
+      if (Array.isArray(c) ? c.length > 0 : c.min > c.max) bad("NAT needs correct {min,max} with min <= max");
+      return;
+    }
+    const ids = q.options.map((o) => o.id);
+    if (q.options.length < 2 || new Set(ids).size !== ids.length) bad("Needs at least 2 options with unique ids");
+    if (!Array.isArray(q.correct) || q.correct.some((c) => !ids.includes(c))) bad("correct must list existing option ids");
+  });
+
+const bodySchema = settingsSchema.extend({
+  sections: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        name: z.string().trim().min(1),
+        durationMin: z.number().int().min(1).nullable().default(null),
+        maxAttempted: z.number().int().min(1).nullable().default(null),
+        questions: z.array(questionSchema).default([]),
+      }),
+    )
+    .default([]),
+});
+
+const unkeyed = (q: z.infer<typeof questionSchema>) => Array.isArray(q.correct) && q.correct.length === 0;
+const d = (s: string | null) => (s ? new Date(s) : null);
+const settingsData = (b: z.infer<typeof settingsSchema>) => {
+  const { sections: _s, ...rest } = b as typeof b & { sections?: unknown };
+  return { ...rest, availableFrom: d(b.availableFrom), availableUntil: d(b.availableUntil) };
+};
+
+const fullInclude = { sections: { orderBy: { order: "asc" }, include: { questions: { orderBy: { order: "asc" } } } } } as const;
+
+async function adminTest(id: string): Promise<AdminTest> {
+  const t = await prisma.test.findUnique({ where: { id }, include: fullInclude });
+  if (!t) throw new HttpError(404, "Test not found");
+  return {
+    ...t,
+    availableFrom: t.availableFrom?.toISOString() ?? null,
+    availableUntil: t.availableUntil?.toISOString() ?? null,
+    createdAt: t.createdAt.toISOString(),
+    updatedAt: t.updatedAt.toISOString(),
+    sections: t.sections.map((s): AdminSection => ({
+      id: s.id,
+      name: s.name,
+      order: s.order,
+      durationMin: s.durationMin,
+      maxAttempted: s.maxAttempted,
+      questions: s.questions.map((q) => ({
+        id: q.id,
+        order: q.order,
+        type: q.type,
+        text: q.text,
+        options: q.options as unknown as Option[],
+        correct: q.correct as unknown as string[] | NatRange,
+        marks: q.marks,
+        negMarks: q.negMarks,
+        partialMarking: q.partialMarking,
+        solution: q.solution,
+        topic: q.topic,
+        needsFigure: q.needsFigure,
+        answerSource: q.answerSource as AdminSection["questions"][number]["answerSource"],
+        sourcePage: q.sourcePage,
+      })),
+    })),
+  };
+}
+
+r.get("/tests", async (_req, res) => {
+  const tests = await prisma.test.findMany({ include: summaryInclude, orderBy: { createdAt: "desc" } });
+  res.json(tests.map((t) => testSummary(t)));
+});
+
+r.post("/tests", async (req, res) => {
+  const t = await prisma.test.create({ data: settingsData(settingsSchema.parse(req.body ?? {})) });
+  res.json(await adminTest(t.id));
+});
+
+r.get("/tests/:id", async (req, res) => res.json(await adminTest(req.params.id)));
+
+r.put("/tests/:id", async (req, res) => {
+  const id = req.params.id;
+  const b = bodySchema.parse(req.body);
+  const all = b.sections.flatMap((s) => s.questions);
+  if (b.published && (!all.length || all.some(unkeyed))) throw new HttpError(422, "Cannot publish: the test needs questions and every question needs an answer key");
+
+  await prisma.$transaction(async (tx) => {
+    const old = await tx.test.findUnique({ where: { id }, include: { sections: { include: { questions: { select: { id: true } } } } } });
+    if (!old) throw new HttpError(404, "Test not found");
+    const oldSections = new Set(old.sections.map((s) => s.id));
+    const oldQuestions = new Set(old.sections.flatMap((s) => s.questions.map((q) => q.id)));
+    await tx.test.update({ where: { id }, data: settingsData(b) });
+
+    const keepS: string[] = [];
+    const keepQ: string[] = [];
+    for (const [i, s] of b.sections.entries()) {
+      const data = { name: s.name, order: i, durationMin: s.durationMin, maxAttempted: s.maxAttempted };
+      const sec = s.id && oldSections.has(s.id) ? await tx.section.update({ where: { id: s.id }, data }) : await tx.section.create({ data: { ...data, testId: id } });
+      keepS.push(sec.id);
+      for (const [j, q] of s.questions.entries()) {
+        const { id: qid, ...rest } = q;
+        const data = { ...rest, sectionId: sec.id, order: j, options: (q.type === "NAT" ? [] : q.options) as object, correct: q.correct as object };
+        const saved = qid && oldQuestions.has(qid) ? await tx.question.update({ where: { id: qid }, data }) : await tx.question.create({ data });
+        keepQ.push(saved.id);
+      }
+    }
+    await tx.question.deleteMany({ where: { section: { testId: id }, id: { notIn: keepQ } } });
+    await tx.section.deleteMany({ where: { testId: id, id: { notIn: keepS } } });
+  });
+  res.json(await adminTest(id));
+});
+
+r.delete("/tests/:id", async (req, res) => {
+  await prisma.test.delete({ where: { id: req.params.id } }).catch(() => {
+    throw new HttpError(404, "Test not found");
+  });
+  res.json({ ok: true });
+});
+
+r.post("/tests/:id/duplicate", async (req, res) => {
+  const t = await adminTest(req.params.id);
+  const copy = await prisma.test.create({
+    data: {
+      ...settingsData(settingsSchema.parse(t)),
+      title: `${t.title} (copy)`,
+      published: false,
+      sections: {
+        create: t.sections.map((s) => ({
+          name: s.name,
+          order: s.order,
+          durationMin: s.durationMin,
+          maxAttempted: s.maxAttempted,
+          questions: { create: s.questions.map(({ id: _id, ...q }) => ({ ...q, options: q.options as object[], correct: q.correct as object })) },
+        })),
+      },
+    },
+  });
+  res.json(await adminTest(copy.id));
+});
+
+r.get("/attempts", async (req, res) => {
+  const testId = z.string().optional().parse(req.query.testId);
+  const list = await prisma.attempt.findMany({
+    where: testId ? { testId } : {},
+    include: { test: { include: summaryInclude }, user: { select: { name: true } } },
+    orderBy: { startedAt: "desc" },
+  });
+  res.json(list.map(attemptSummary));
+});
+
+r.get("/users", async (_req, res) => {
+  const users = await prisma.user.findMany({ include: { _count: { select: { attempts: true } } }, orderBy: { createdAt: "desc" } });
+  res.json(users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, createdAt: u.createdAt.toISOString(), attempts: u._count.attempts })));
+});
+
+r.put("/users/:id", async (req, res) => {
+  const { role } = z.object({ role: z.enum(["STUDENT", "ADMIN"]) }).parse(req.body);
+  const u = await prisma.user.update({ where: { id: req.params.id }, data: { role } }).catch(() => {
+    throw new HttpError(404, "User not found");
+  });
+  res.json({ id: u.id, email: u.email, name: u.name, role: u.role });
+});
+
+const aiSettings = async (): Promise<AiSettings> => {
+  const rows = await prisma.setting.findMany({ where: { key: { in: ["anthropicApiKey", "aiModel"] } } });
+  const get = (k: string) => rows.find((x) => x.key === k)?.value;
+  const key = get("anthropicApiKey");
+  return {
+    hasKey: !!key,
+    keyPreview: key ? `${key.length > 11 ? key.slice(0, 7) : ""}...${key.slice(-4)}` : null,
+    model: get("aiModel") || "claude-opus-5-5",
+  };
+};
+
+r.get("/settings", async (_req, res) => res.json(await aiSettings()));
+
+r.put("/settings", async (req, res) => {
+  const b = z.object({ apiKey: z.string().trim().optional(), model: z.string().trim().min(1).optional() }).parse(req.body);
+  const set = (key: string, value: string) => prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+  if (b.apiKey === "") await prisma.setting.deleteMany({ where: { key: "anthropicApiKey" } });
+  else if (b.apiKey) await set("anthropicApiKey", b.apiKey);
+  if (b.model) await set("aiModel", b.model);
+  res.json(await aiSettings());
+});
+
 export default r;
