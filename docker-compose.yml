@@ -1,0 +1,14 @@
+# Local dev Postgres. In production point DATABASE_URL at Neon instead.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: testmaster
+      POSTGRES_PASSWORD: testmaster
+      POSTGRES_DB: testmaster
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

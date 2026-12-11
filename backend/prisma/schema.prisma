@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum QuestionType {
+  MCQ // single correct, radio
+  MSQ // multiple correct, checkbox
+  NAT // numerical answer, virtual keypad
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(STUDENT)
+  createdAt    DateTime  @default(now())
+  attempts     Attempt[]
+}
+
+model Test {
+  id          String  @id @default(cuid())
+  title       String // shown in the dark header bar, e.g. "JEE Main Mock 1"
+  description String  @default("")
+  instructions String @default("") // markdown, "Other Important Instructions" page
+  published   Boolean @default(false)
+  tags        String[] @default([])
+
+  durationMin  Int     @default(180) // ignored when sectionTimed (sum of section durations)
+  sectionTimed Boolean @default(false) // CAT style: sections run in order, each with its own clock, no going back
+
+  shuffleQuestions Boolean @default(false) // within each section
+  shuffleOptions   Boolean @default(false)
+  calculator       Boolean @default(false) // GATE virtual scientific calculator
+  lockSubmitUntilEnd Boolean @default(false) // real GATE: Submit disabled until time is over
+  markedAnsweredCounts Boolean @default(true) // "Answered & Marked for Review" is evaluated
+
+  showResult    Boolean @default(true) // show score right after submit
+  showSolutions Boolean @default(true) // show correct answers + solutions in review
+  maxAttempts   Int? // null = unlimited
+  availableFrom  DateTime?
+  availableUntil DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sections  Section[]
+  attempts  Attempt[]
+}
+
+model Section {
+  id           String     @id @default(cuid())
+  testId       String
+  test         Test       @relation(fields: [testId], references: [id], onDelete: Cascade)
+  name         String
+  order        Int
+  durationMin  Int? // used only when test.sectionTimed
+  maxAttempted Int? // "attempt any N": server rejects saving more than N answered
+  questions    Question[]
+
+  @@index([testId])
+}
+
+model Question {
+  id        String       @id @default(cuid())
+  sectionId String
+  section   Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  order     Int
+  type      QuestionType @default(MCQ)
+  text      String // markdown + LaTeX ($...$), images as ![](/api/assets/<id>)
+  options   Json         @default("[]") // [{ id: "A", text: "..." }] for MCQ/MSQ
+  correct   Json         @default("[]") // MCQ/MSQ: ["A", ...]; NAT: { "min": 1.5, "max": 1.6 }
+  marks     Float        @default(4)
+  negMarks  Float        @default(0) // positive number, subtracted when wrong
+  partialMarking Boolean @default(false) // MSQ, JEE Advanced style
+  solution  String       @default("")
+  topic     String       @default("")
+  // AI import review flags
+  needsFigure  Boolean @default(false) // source had a diagram the AI could not reproduce
+  answerSource String  @default("MANUAL") // KEY | AI_SOLVED | MANUAL
+  sourcePage   Int?
+
+  @@index([sectionId])
+}
+
+model Attempt {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testId      String
+  test        Test          @relation(fields: [testId], references: [id], onDelete: Cascade)
+  status      AttemptStatus @default(IN_PROGRESS)
+  startedAt   DateTime      @default(now())
+  deadline    DateTime
+  submittedAt DateTime?
+  layout      Json // { sections: [{ id, questionIds: [...], optionOrder: { qid: ["B","A",...] } }] }
+  responses   Json @default("{}") // { [qid]: { answer, status, timeSpent } }
+  score       Float?
+  result      Json? // ScoreResult from @tm/shared
+
+  @@index([userId])
+  @@index([testId])
+}
+
+model Asset {
+  id        String   @id @default(cuid())
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model AiJob {
+  id        String   @id @default(cuid())
+  status    String   @default("PENDING") // PENDING | RUNNING | DONE | FAILED
+  mode      String // FULL | TOPIC
+  params    Json
+  error     String?
+  testId    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
