@@ -7,7 +7,8 @@ import { isEmptyAnswer } from "./scoring.ts";
  * - a selection is only kept when saved; jumping away via palette/Previous discards it
  * - Save & Next: answered (or not_answered if nothing selected)
  * - Mark for Review & Next / Save & Mark for Review: answered_marked (or marked if nothing selected)
- * - Clear Response: drops the saved answer; answered -> not_answered, answered_marked -> marked
+ * - Clear Response: drops the saved answer; answered -> not_answered (verified),
+ *   answered_marked -> marked (assumed: the mock run was inconclusive for this case)
  */
 export type PaletteAction = "visit" | "save" | "mark" | "clear";
 

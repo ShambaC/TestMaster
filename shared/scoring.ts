@@ -93,6 +93,12 @@ export function scoreAttempt(sections: ScoringSection[], responses: Responses, m
   };
 }
 
+/** 0.33 / 0.67 / 0.666 typed or emitted by the AI -> exact thirds, so three wrong answers sum to exactly -1. */
+export function snapThirds(x: number): number {
+  const t = x * 3;
+  return !Number.isInteger(x) && Math.abs(t - Math.round(t)) < 0.02 ? Math.round(t) / 3 : x;
+}
+
 /** "1/3" for thirds, "0.5" etc otherwise. GATE shows negative marks as fractions. */
 export function formatMarks(x: number): string {
   if (Number.isInteger(x)) return String(x);

@@ -28,7 +28,7 @@ sourcePage is the 1-based page number counted continuously across the files in t
 
 ## Marking
 The marking scheme printed in the paper always wins; use the exam's standard scheme only when the paper does not state one. negMarks is the positive number of marks deducted for a wrong answer (0 if none).
-- JEE Main: MCQ +4 / 1; numerical +4 / 0 from 2025 (earlier papers may deduct 1 for numerical; follow the paper).
+- JEE Main: MCQ +4 / 1; numerical +4, negative marking for numerical varies by year: follow the paper, and if it does not say, use 0.
 - JEE Advanced: follow the paper. Multi-correct with partial marking is typically +4 / 2 with partialMarking true; single-correct +3 / 1; integer/numerical +3 or +4 / 0.
 - GATE: 1-mark MCQ negMarks 0.3333; 2-mark MCQ negMarks 0.6667; MSQ and NAT negMarks 0. GATE papers allow the virtual calculator.
 - NEET: +4 / 1.

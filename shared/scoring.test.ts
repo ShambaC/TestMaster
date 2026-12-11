@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scoreAttempt, formatMarks, type ScoringSection } from "./scoring.ts";
+import { scoreAttempt, formatMarks, snapThirds, type ScoringSection } from "./scoring.ts";
 import { nextStatus } from "./palette.ts";
 import type { Responses } from "./types.ts";
 
@@ -15,6 +15,10 @@ test("GATE MCQ 1-mark with -1/3, three wrong sums to exactly -1", () => {
   assert.equal(formatMarks(1 / 3), "1/3");
   assert.equal(formatMarks(2 / 3), "2/3");
   assert.equal(formatMarks(4), "4");
+  assert.equal(snapThirds(0.33), 1 / 3);
+  assert.equal(snapThirds(0.67), 2 / 3);
+  assert.equal(snapThirds(0.5), 0.5);
+  assert.equal(snapThirds(1), 1);
 });
 
 test("MSQ all-or-nothing and JEE Advanced partial", () => {

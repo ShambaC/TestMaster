@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AiImportParams } from "@tm/shared";
+import { snapThirds } from "@tm/shared";
 import type { Prisma } from "../generated/prisma/client.ts";
 
 // Hand-written: structured outputs need additionalProperties:false and every property required on each object.
@@ -97,7 +98,7 @@ function question(q: Q, order: number): Prisma.QuestionCreateWithoutSectionInput
     options,
     correct,
     marks: q.marks > 0 ? q.marks : 4,
-    negMarks: Math.abs(q.negMarks),
+    negMarks: snapThirds(Math.abs(q.negMarks)),
     partialMarking: q.type === "MSQ" && q.partialMarking,
     solution: q.solution.trim(),
     topic: q.topic.trim(),

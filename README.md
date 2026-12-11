@@ -62,17 +62,17 @@ The key is stored in the database in plain text. Anyone with database access can
 
 ## Deploy (Neon + any Node host)
 
-1. Create a Neon project. Copy its **pooled** connection string; it includes `sslmode=require`.
+1. Create a Neon project. Copy its **direct** (non-pooled) connection string; it includes `sslmode=require`. Prisma migrations need the direct connection, and this small app doesn't need the pooler.
 2. On the host (Render, Railway, Fly.io, a VPS and so on), set these environment variables: `DATABASE_URL`, `JWT_SECRET` (a long random string), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `ANTHROPIC_API_KEY`.
 3. Use this build command:
    ```
-   pnpm install && pnpm build && pnpm --filter backend db:deploy
+   pnpm install --prod=false && pnpm build && pnpm --filter backend db:deploy
    ```
    Use this start command:
    ```
    pnpm start
    ```
-   The backend serves the built frontend on the same port.
+   The backend serves the built frontend on the same port. `--prod=false` matters because hosts often set `NODE_ENV=production`, which would skip the build tools.
 
 Use a host with a long-running process, not serverless functions. AI imports run in the background inside the server process and can take several minutes.
 

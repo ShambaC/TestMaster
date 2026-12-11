@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { AdminSection, AdminTest, AiSettings, NatRange, Option } from "@tm/shared";
+import { snapThirds } from "@tm/shared";
 import { prisma } from "../db.ts";
 import { HttpError, requireAdmin } from "../auth.ts";
 import { attemptSummary, summaryInclude, testSummary } from "../lib/attempts.ts";
@@ -37,7 +38,7 @@ const questionSchema = z
     options: z.array(z.object({ id: z.string().min(1), text: z.string() })).default([]),
     correct: z.union([z.array(z.string()), z.object({ min: z.number(), max: z.number() })]).default([]),
     marks: z.number().min(0).default(1),
-    negMarks: z.number().min(0).default(0),
+    negMarks: z.number().min(0).default(0).transform(snapThirds),
     partialMarking: z.boolean().default(false),
     solution: z.string().default(""),
     topic: z.string().default(""),

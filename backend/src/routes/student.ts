@@ -172,7 +172,7 @@ r.put("/attempts/:id/responses/:questionId", async (req, res) => {
   if (section.maxAttempted != null && counted(body)) {
     const saved = a.responses as unknown as Record<string, Response>;
     const others = section.questions.filter((x) => x.id !== questionId && counted(saved[x.id])).length;
-    if (others + 1 > section.maxAttempted) throw new HttpError(422, `You can attempt only ${section.maxAttempted} questions in this section.`);
+    if (others + 1 > section.maxAttempted) throw new HttpError(422, `You can attempt only ${section.maxAttempted} question${section.maxAttempted === 1 ? "" : "s"} in this section.`);
   }
 
   // atomic per-key write: concurrent PUTs for different questions can't overwrite each other
