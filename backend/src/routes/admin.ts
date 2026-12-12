@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { AdminSection, AdminTest, AiSettings, NatRange, Option } from "@tm/shared";
+import type { AdminSection, AdminTest, NatRange, Option } from "@tm/shared";
+import { getAiSettings, updateAiSettings } from "../lib/aiConfig.ts";
 import { snapThirds } from "@tm/shared";
 import { prisma } from "../db.ts";
 import { HttpError, requireAdmin } from "../auth.ts";
@@ -212,26 +213,19 @@ r.put("/users/:id", async (req, res) => {
   res.json({ id: u.id, email: u.email, name: u.name, role: u.role });
 });
 
-const aiSettings = async (): Promise<AiSettings> => {
-  const rows = await prisma.setting.findMany({ where: { key: { in: ["anthropicApiKey", "aiModel"] } } });
-  const get = (k: string) => rows.find((x) => x.key === k)?.value;
-  const key = get("anthropicApiKey");
-  return {
-    hasKey: !!key,
-    keyPreview: key ? `${key.length > 11 ? key.slice(0, 7) : ""}...${key.slice(-4)}` : null,
-    model: get("aiModel") || "claude-opus-5-5",
-  };
-};
-
-r.get("/settings", async (_req, res) => res.json(await aiSettings()));
+r.get("/settings", async (_req, res) => res.json(await getAiSettings()));
 
 r.put("/settings", async (req, res) => {
-  const b = z.object({ apiKey: z.string().trim().optional(), model: z.string().trim().min(1).optional() }).parse(req.body);
-  const set = (key: string, value: string) => prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
-  if (b.apiKey === "") await prisma.setting.deleteMany({ where: { key: "anthropicApiKey" } });
-  else if (b.apiKey) await set("anthropicApiKey", b.apiKey);
-  if (b.model) await set("aiModel", b.model);
-  res.json(await aiSettings());
+  const key = z.string().trim().max(500).optional();
+  const model = z.string().trim().min(1).max(200).optional();
+  const b = z
+    .object({
+      provider: z.enum(["anthropic", "openai"]).optional(),
+      anthropic: z.object({ apiKey: key, model }).optional(),
+      openai: z.object({ apiKey: key, model, baseUrl: z.string().trim().url().regex(/^https?:\/\//, "must be http(s)").optional() }).optional(),
+    })
+    .parse(req.body);
+  res.json(await updateAiSettings(b));
 });
 
 export default r;

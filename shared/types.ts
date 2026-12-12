@@ -111,13 +111,26 @@ export interface AdminTest extends TestSettings {
 // PUT    /admin/users/:id {role} -> User
 // POST   /assets (multipart field "file", image/*, max 5MB) -> {id, url:"/api/assets/<id>"}   (ADMIN)
 // GET    /assets/:id -> image bytes (public, cacheable)
-// GET    /admin/settings -> AiSettings ; PUT /admin/settings {apiKey?, model?} -> AiSettings
+// GET    /admin/settings -> AiSettings ; PUT /admin/settings AiSettingsUpdate -> AiSettings
 // POST   /admin/ai/import (multipart: files[] pdf/png/jpg/webp up to 20MB each, + fields of AiImportParams) -> AiJob
 // GET    /admin/ai/jobs -> AiJob[] ; GET /admin/ai/jobs/:id -> AiJob
-export interface AiSettings {
+export type AiProvider = "anthropic" | "openai"; // "openai" = any OpenAI-compatible chat completions API
+export interface AiProviderSettings {
   hasKey: boolean;
-  keyPreview: string | null; // "sk-ant-...abcd"
+  keyPreview: string | null; // "••••abcd"; the key itself is never returned
   model: string;
+}
+export interface AiSettings {
+  provider: AiProvider; // the one AI import uses
+  encryptionReady: boolean; // false = server has no SECRETS_KEY, keys cannot be saved
+  anthropic: AiProviderSettings;
+  openai: AiProviderSettings & { baseUrl: string };
+}
+/** apiKey: "" removes the stored key; omitted = unchanged. */
+export interface AiSettingsUpdate {
+  provider?: AiProvider;
+  anthropic?: { apiKey?: string; model?: string };
+  openai?: { apiKey?: string; model?: string; baseUrl?: string };
 }
 export interface AiImportParams {
   mode: "FULL" | "TOPIC"; // FULL: copy the paper as-is. TOPIC: build a short test on topics from it
