@@ -14,6 +14,9 @@ export default function AiImport() {
   const fileEl = useRef<HTMLInputElement>(null);
   const set = (k: keyof AiImportParams, v: string) => setP((o) => ({ ...o, [k]: v }));
 
+  const s = settings.data;
+  // local servers (Ollama, LM Studio) need no key; same rule as the server
+  const noKey = s && !s[s.provider].hasKey && !(s.provider === "openai" && /^https?:\/\/(localhost|127\.0\.0\.1)/.test(s.openai.baseUrl));
   const active = jobs.data?.some((j) => j.status === "PENDING" || j.status === "RUNNING");
   useEffect(() => {
     if (!active) return;
@@ -39,10 +42,11 @@ export default function AiImport() {
   return (
     <>
       <h1>AI Import</h1>
-      {settings.data && !settings.data.hasKey && <p className="adm-warn">No Anthropic API key set. <Link to="/admin/settings">Add one in Settings</Link>.</p>}
+      {noKey && <p className="adm-warn">No API key set for {s!.provider === "anthropic" ? "Anthropic Claude" : "the OpenAI-compatible provider"}. <Link to="/admin/settings">Add one in Settings</Link>.</p>}
       <form className="adm-card adm-form" onSubmit={submit}>
         <p className="adm-hint"><b>FULL</b>: copy the whole paper as a full test. <b>TOPIC</b>: build a short test on chosen topics from the paper.
-          Imports land as unpublished drafts; check flagged questions before publishing.</p>
+          Imports land as unpublished drafts; check flagged questions before publishing.
+          Figures (diagrams, graphs, circuits, structures) are cropped from the pages automatically; only ones the AI could not crop are flagged for you to upload.</p>
         <div className="adm-grid">
           <label className="adm-field"><span>Mode</span>
             <select value={p.mode} onChange={(e) => set("mode", e.target.value)}><option value="FULL">FULL - whole paper</option><option value="TOPIC">TOPIC - selected topics</option></select></label>
@@ -68,7 +72,8 @@ export default function AiImport() {
             {jobs.data?.map((j) => (
               <tr key={j.id}><td>{new Date(j.createdAt).toLocaleString()}</td><td>{j.mode}</td>
                 <td>{j.params.title || j.params.fileNames.join(", ")}</td>
-                <td><span className={"adm-badge " + (j.status === "DONE" ? "adm-ok" : j.status === "FAILED" ? "adm-bad" : "")}>{j.status}</span></td>
+                <td><span className={"adm-badge " + (j.status === "DONE" ? "adm-ok" : j.status === "FAILED" ? "adm-bad" : "")}>{j.status}</span>
+                  {j.status === "RUNNING" && j.progress && <div className="adm-hint">{j.progress}</div>}</td>
                 <td>{j.status === "DONE" && j.testId ? <Link to={`/admin/tests/${j.testId}`}>Review test</Link> : j.status === "FAILED" ? <span className="adm-err">{j.error}</span> : ""}</td></tr>
             ))}
             {jobs.data?.length === 0 && <tr><td colSpan={5}>No imports yet.</td></tr>}

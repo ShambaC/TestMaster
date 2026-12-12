@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import type { Role } from "@tm/shared";
+import { prisma } from "./db.ts";
 
 export interface AuthUser { id: string; role: Role; name: string }
 declare global {
@@ -13,25 +14,28 @@ const secret = () => {
   return s;
 };
 
-export const signToken = (u: AuthUser) => jwt.sign(u, secret(), { expiresIn: "30d" });
+export const signToken = (u: AuthUser) => jwt.sign({ id: u.id, role: u.role, name: u.name }, secret(), { algorithm: "HS256", expiresIn: "7d" });
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.headers.authorization?.replace(/^Bearer /, "");
-  if (!token) return res.status(401).json({ error: "Not signed in" });
+  if (!token) return void res.status(401).json({ error: "Not signed in" });
+  let id: unknown;
   try {
-    const { id, role, name } = jwt.verify(token, secret()) as AuthUser;
-    req.user = { id, role, name };
-    next();
+    ({ id } = jwt.verify(token, secret(), { algorithms: ["HS256"] }) as { id?: unknown });
   } catch {
-    res.status(401).json({ error: "Session expired, sign in again" });
+    return void res.status(401).json({ error: "Session expired, sign in again" });
   }
+  // The DB is the source of truth, so deleted or demoted users lose access at once.
+  const u = typeof id === "string" ? await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, name: true } }) : null;
+  if (!u) return void res.status(401).json({ error: "Session expired, sign in again" });
+  req.user = u;
+  next();
 }
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  requireAuth(req, res, () => (req.user!.role === "ADMIN" ? next() : res.status(403).json({ error: "Admins only" })));
+  return requireAuth(req, res, () => (req.user!.role === "ADMIN" ? next() : void res.status(403).json({ error: "Admins only" })));
 }
 
-/** Wraps async handlers so thrown errors reach the error middleware (express 5 does this natively, kept for clarity of contract). */
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }

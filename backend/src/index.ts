@@ -1,53 +1,26 @@
-import express from "express";
-import cors from "cors";
-import path from "node:path";
-import fs from "node:fs";
 import bcrypt from "bcryptjs";
-import { ZodError } from "zod";
-import multer from "multer";
 import { prisma } from "./db.ts";
-import { HttpError } from "./auth.ts";
-import authRoutes from "./routes/auth.ts";
-import studentRoutes from "./routes/student.ts";
-import adminRoutes from "./routes/admin.ts";
-import assetRoutes from "./routes/assets.ts";
-import aiRoutes from "./ai/routes.ts";
+import { app } from "./app.ts";
 
-const app = express();
-app.use(cors());
-app.use(express.json({ limit: "10mb" }));
+const prod = process.env.NODE_ENV === "production";
+/** Misconfiguration is fatal in production, a warning in dev. */
+const problem = (msg: string) => {
+  if (prod) throw new Error(msg);
+  console.warn(`WARNING: ${msg}`);
+};
 
-app.get("/api/health", (_req, res) => res.json({ ok: true }));
-app.use("/api/auth", authRoutes);
-app.use("/api/assets", assetRoutes);
-app.use("/api/admin/ai", aiRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api", studentRoutes);
-app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
-
-// Production: serve the built frontend from the same origin.
-const dist = path.resolve(import.meta.dirname, "../../frontend/dist");
-if (fs.existsSync(dist)) {
-  app.use(express.static(dist));
-  app.get(/.*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
-}
-
-app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
-  if (err instanceof multer.MulterError) return res.status(400).json({ error: err.message });
-  if (err instanceof ZodError) return res.status(400).json({ error: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") });
-  console.error(err);
-  res.status(500).json({ error: "Server error" });
-});
+if ((process.env.JWT_SECRET?.length ?? 0) < 32) problem("JWT_SECRET must be at least 32 random characters");
+if (!process.env.SECRETS_KEY) console.warn(`${prod ? "WARNING (production)" : "WARNING"}: SECRETS_KEY is not set; saving AI API keys will fail`);
 
 async function ensureAdmin() {
   const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password } = process.env;
   if (!email || !password) return console.warn("ADMIN_EMAIL/ADMIN_PASSWORD not set: no admin account created");
-  const passwordHash = await bcrypt.hash(password, 10);
+  if (password.length < 12) problem("ADMIN_PASSWORD must be at least 12 characters");
+  const passwordHash = await bcrypt.hash(password, 12);
   await prisma.user.upsert({
-    where: { email: email.toLowerCase() },
+    where: { email: email.trim().toLowerCase() },
     update: { role: "ADMIN", passwordHash },
-    create: { email: email.toLowerCase(), name: "Admin", role: "ADMIN", passwordHash },
+    create: { email: email.trim().toLowerCase(), name: "Admin", role: "ADMIN", passwordHash },
   });
 }
 

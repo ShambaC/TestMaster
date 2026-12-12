@@ -88,7 +88,9 @@ r.post("/tests/:id/attempts", async (req, res) => {
 
 r.get("/attempts", async (req, res) => {
   const list = await prisma.attempt.findMany({ where: { userId: req.user!.id }, include: { test: { include: summaryInclude } }, orderBy: { startedAt: "desc" } });
-  res.json(list.map(attemptSummary));
+  // a hidden-result test must not leak its score through the history list
+  const admin = req.user!.role === "ADMIN";
+  res.json(list.map((a) => ({ ...attemptSummary(a), ...(a.test.showResult || admin || a.status !== "SUBMITTED" ? {} : { score: null }) })));
 });
 
 /** Candidate-safe question: never copies correct/solution. */

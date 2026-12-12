@@ -84,3 +84,25 @@ test("params override model values; TOPIC defaults to 3 min per question", () =>
 test("no questions throws", () => {
   assert.throws(() => toTestCreate({ ...sample, sections: [] }, { mode: "FULL", fileNames: [] }), /No questions/);
 });
+
+test("keeps only images cropped by this job; invented ones are stripped and flagged", () => {
+  const q = { ...base, type: "MCQ" as const, correct: ["A"], sourcePage: 2 };
+  const p: Paper = {
+    ...sample,
+    sections: [{ name: "S", questions: [
+      { ...q, text: "See ![Figure](/api/assets/ok1)", options: [{ id: "A", text: "![Figure](/api/assets/ok2)" }, { id: "B", text: "x" }] },
+      { ...q, text: "Graph ![Graph of v vs t](https://evil.example/x.png)", options: [{ id: "A", text: "![](/api/assets/made-up)" }] },
+      { ...q, text: "![Fig [1]](https://evil.example/x.png) ![x][r]\n\n[r]: https://evil.example/y.png", options: [{ id: "A", text: "a" }] },
+    ] }],
+  };
+  const out = toTestCreate(p, { mode: "FULL", fileNames: [] }, new Set(["ok1", "ok2"]));
+  const [kept, bad, tricky] = (out.sections!.create as any[])[0].questions.create;
+  assert.equal(kept.text, "See ![Figure](/api/assets/ok1)");
+  assert.equal(kept.options[0].text, "![Figure](/api/assets/ok2)");
+  assert.equal(kept.needsFigure, false);
+  assert.equal(bad.text, "Graph *Graph of v vs t*");
+  assert.equal(bad.options[0].text, "");
+  assert.equal(bad.needsFigure, true);
+  assert.doesNotMatch(tricky.text, /!\[/, "nested-alt and reference-style images neutralized");
+  assert.equal(tricky.needsFigure, true);
+});

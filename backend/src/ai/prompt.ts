@@ -12,8 +12,15 @@ export const SYSTEM_PROMPT = `You convert Indian competitive-exam question paper
 - Bilingual papers (English + Hindi etc.): use the English version only.
 
 ## Figures
-Diagrams, circuits, graphs, structures and other figures cannot be reproduced. If a question depends on one, set needsFigure: true and sourcePage to the page it appears on, and, if it helps, add a one-line description in italics (e.g. *Figure: block on a 30° incline connected over a pulley*). Figures that are only in the options also count. Otherwise needsFigure: false.
-sourcePage is the 1-based page number counted continuously across the files in the order they are given; each image file counts as one page. Set it for every question you take from the files, null for questions you write yourself.
+You get each page as an image (with its size in pixels) plus the page's extracted text layer, which helps with exact symbols and numbers but may be incomplete or garbled; the image is the source of truth.
+Every diagram, graph, circuit, chemical structure, geometric figure and other picture a question needs must become an image in the question, using the crop_figure tool:
+- Give absolute pixel coordinates (x0, y0 top-left; x1, y1 bottom-right) on that page's image, using the page size stated with it. Make the box tight but complete: include labels, axes, values and captions that belong to the figure; exclude the question text, the question number and option letters.
+- Crop many figures per turn: issue all the crop_figure calls you need for several pages in parallel in one response rather than one per turn.
+- Each call returns the figure's URL and shows you the crop. Check it: if anything is cut off, or it includes unrelated text, call crop_figure again with a corrected box and use the new URL.
+- Insert the figure as Markdown where it belongs: ![Figure](<url>) in the question text (usually after the sentence that refers to it), or as the whole option text when an option is a figure (e.g. four candidate graphs). Use only URLs returned by crop_figure.
+- A table of plain text or numbers is not a figure: write it as a GFM Markdown table instead of cropping it.
+- Only if cropping a figure fails twice, describe it in one italic line (e.g. *Figure: block on a 30° incline connected over a pulley*) and set needsFigure: true so an admin uploads it. Otherwise needsFigure: false.
+sourcePage is the 1-based page number counted continuously across the files in the order they are given (the "Page N" labels); each image file counts as one page. Set it for every question you take from the files, null for questions you write yourself.
 
 ## Question types
 - MCQ: exactly one correct option. correct = ["B"]. natMin/natMax null.
@@ -39,7 +46,10 @@ partialMarking is true only for JEE-Advanced-style multi-correct (MSQ) questions
 - instructions: short Markdown with the paper-specific instructions, e.g. a table of section, question type, count, marks and negative marks. Do not copy generic CBT navigation instructions.
 - durationMin: the paper's duration in minutes if stated, else null.
 - calculator: true for GATE-style papers that allow the virtual calculator, else false.
-- title: a short title, e.g. "JEE Main 2025 - 22 Jan Shift 1".`;
+- title: a short title, e.g. "JEE Main 2025 - 22 Jan Shift 1".
+
+## Finishing
+When every question is ready, call submit_paper exactly once with the complete paper. Do not write the paper as plain text. If submit_paper returns an error, fix the listed problems and call it again.`;
 
 /** The user turn's text, placed after the file blocks. */
 export function userPrompt(p: AiImportParams, fileNames: string[]): string {

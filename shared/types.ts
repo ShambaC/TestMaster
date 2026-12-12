@@ -146,6 +146,7 @@ export interface AiJob {
   mode: "FULL" | "TOPIC";
   params: AiImportParams & { fileNames: string[] };
   error: string | null;
+  progress: string | null; // current step while RUNNING, e.g. "Cropped figure 7"
   testId: string | null;
   createdAt: string;
   updatedAt: string;

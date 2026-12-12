@@ -207,9 +207,13 @@ r.get("/users", async (_req, res) => {
 
 r.put("/users/:id", async (req, res) => {
   const { role } = z.object({ role: z.enum(["STUDENT", "ADMIN"]) }).parse(req.body);
-  const u = await prisma.user.update({ where: { id: req.params.id }, data: { role } }).catch(() => {
-    throw new HttpError(404, "User not found");
-  });
+  const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!target) throw new HttpError(404, "User not found");
+  if (role !== "ADMIN" && target.role === "ADMIN") {
+    if (target.id === req.user!.id) throw new HttpError(400, "You can't demote yourself");
+    if ((await prisma.user.count({ where: { role: "ADMIN" } })) <= 1) throw new HttpError(400, "Can't demote the last admin");
+  }
+  const u = await prisma.user.update({ where: { id: target.id }, data: { role } });
   res.json({ id: u.id, email: u.email, name: u.name, role: u.role });
 });
 

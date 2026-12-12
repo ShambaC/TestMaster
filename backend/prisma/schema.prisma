@@ -134,6 +134,7 @@ model AiJob {
   mode      String // FULL | TOPIC
   params    Json
   error     String?
+  progress  String? // human-readable step while RUNNING
   testId    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

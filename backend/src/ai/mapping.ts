@@ -77,9 +77,31 @@ export const paperSchema = z.object({
 export type Paper = z.infer<typeof paperSchema>;
 type Q = Paper["sections"][number]["questions"][number];
 
-function question(q: Q, order: number): Prisma.QuestionCreateWithoutSectionInput {
+const OURS = /(!\[[^[\]]*\]\(\s*\/api\/assets\/[A-Za-z0-9_-]+\s*\))/; // split keeps the matches at odd indexes
+const INLINE = /!\[([^[\]]*)\]\([^)]*\)/g;
+
+/** Removes markdown images except crops made by this job: the model must not invent or hotlink URLs.
+ * Any other image syntax (nested alt, reference-style) loses its "!" and renders as plain text or a link. */
+function images(s: string, assets: ReadonlySet<string>) {
+  let stripped = false;
+  const text = s
+    .split(OURS)
+    .map((part, i) => {
+      if (i % 2 && assets.has(part.match(/assets\/([A-Za-z0-9_-]+)/)![1])) return part;
+      return part
+        .replace(INLINE, (_all, alt: string) => ((stripped = true), alt.trim() ? `*${alt.trim()}*` : ""))
+        .replace(/!\[/g, () => ((stripped = true), "["));
+    })
+    .join("");
+  return { text: text.trim(), stripped };
+}
+
+function question(q: Q, order: number, assets: ReadonlySet<string>): Prisma.QuestionCreateWithoutSectionInput {
   const isNat = q.type === "NAT";
-  const options = isNat ? [] : q.options.map((o) => ({ id: o.id.trim().toUpperCase(), text: o.text.trim() }));
+  const t = images(q.text, assets);
+  const sol = images(q.solution, assets);
+  const opts = isNat ? [] : q.options.map((o) => ({ id: o.id.trim().toUpperCase(), ...images(o.text, assets) }));
+  const options = opts.map((o) => ({ id: o.id, text: o.text }));
   const ids = new Set(options.map((o) => o.id));
   let correct: string[] | { min: number; max: number } = isNat
     ? []
@@ -94,22 +116,24 @@ function question(q: Q, order: number): Prisma.QuestionCreateWithoutSectionInput
   return {
     order,
     type: q.type,
-    text: q.text.trim(),
+    text: t.text,
     options,
     correct,
     marks: q.marks > 0 ? q.marks : 4,
     negMarks: snapThirds(Math.abs(q.negMarks)),
     partialMarking: q.type === "MSQ" && q.partialMarking,
-    solution: q.solution.trim(),
+    solution: sol.text,
     topic: q.topic.trim(),
-    needsFigure: q.needsFigure,
+    // a figure the model referenced but never cropped still needs one
+    needsFigure: q.needsFigure || t.stripped || opts.some((o) => o.stripped),
     answerSource: q.answerSource,
     sourcePage: page !== null && page >= 1 ? page : null,
   };
 }
 
-/** Maps validated model output to a nested Prisma create. Throws if nothing usable remains. */
-export function toTestCreate(p: Paper, params: AiImportParams & { fileNames: string[] }): Prisma.TestCreateInput {
+/** Maps validated model output to a nested Prisma create. Throws if nothing usable remains.
+ * `assets`: ids of the figures cropped by this job; any other image URL is removed. */
+export function toTestCreate(p: Paper, params: AiImportParams & { fileNames: string[] }, assets: ReadonlySet<string> = new Set()): Prisma.TestCreateInput {
   const sections = p.sections
     .map((s) => ({ name: s.name.trim() || "Section", questions: s.questions.filter((q) => q.text.trim()) }))
     .filter((s) => s.questions.length);
@@ -119,7 +143,7 @@ export function toTestCreate(p: Paper, params: AiImportParams & { fileNames: str
   return {
     title: params.title?.trim() || p.title.trim() || "AI import",
     description: `AI import (${params.mode}) from ${params.fileNames.join(", ")}`,
-    instructions: p.instructions.trim(),
+    instructions: images(p.instructions, assets).text,
     published: false,
     tags: ["ai-import"],
     durationMin: duration >= 1 ? duration : 180,
@@ -128,7 +152,7 @@ export function toTestCreate(p: Paper, params: AiImportParams & { fileNames: str
       create: sections.map((s, i) => ({
         name: s.name,
         order: i,
-        questions: { create: s.questions.map(question) },
+        questions: { create: s.questions.map((q, j) => question(q, j, assets)) },
       })),
     },
   };

@@ -1,48 +1,108 @@
+// Key-by-key traces recorded from the real GATE 2026 virtual calculator (digialm mock, 2026-12-12).
+// Each step: key→[upper line|lower line]. Our calculator must produce the same text after every key.
 // Run from frontend/: ../backend/node_modules/.bin/tsx --test src/exam/calc.test.ts
 // Plain throwing asserts: the frontend has no @types/node, and this file is typechecked with src/.
-import { evaluate, fmt, splitTail } from "./calc.ts";
+import { press, initialCalc, displayInput, type CalcState } from "./calc.ts";
 
-function eq(expr: string, want: string, deg = true) {
-  const got = fmt(evaluate(expr, deg));
-  if (got !== want) throw new Error(`${expr}: got ${got}, want ${want}`);
+const TRACES = `
+2→[|2] +→[2+|2] 3→[2+|3] *→[2+3*|5] 4→[2+3*|4] =→[2+3*4|14]
+(→[(|0] 2→[(|2] +→[(2+|2] 3→[(2+|3] )→[(2+3)|5] *→[(2+3)*|5] 4→[(2+3)*|4] =→[(2+3)*4|20]
+3→[|3] 0→[|30] sin→[sind(30)|0.49999999999999994]
+5→[|5] fact→[fact(5)|120]
+2→[|2] pow→[2^|2] 1→[2^|1] 0→[2^|10] =→[2^10|1024]
+1→[|1] 0→[|10] /→[10/|10] 3→[10/|3] =→[10/3|3.3333333333333335]
+2→[|2] sqrt→[sqrt(2)|1.4142135623730951]
+1→[|1] 0→[|10] 0→[|100] log→[log(100)|2]
+1→[|1] /→[1/|1] 0→[1/|0] =→[1/0|(Infinity)]
+7→[|7] mod→[7mod|7] 3→[7mod|3] =→[7mod3|1]
+5→[|5] 0→[|50] %→[50%|50]
+8→[|8] cbrt→[cuberoot(8)|2]
+2→[|2] neg→[|(-2)]
+0→[|0] .→[|.] 1→[|.1] +→[0.1+|0.1] 0→[0.1+|0] .→[0.1+|.] 2→[0.1+|.2] =→[0.1+.2|0.30000000000000004]
+2→[|2] asin→[asind(2)|(90 - 1.3169578969248166i)]
+1→[|1] 7→[|17] 1→[|171] fact→[fact(171)|(Infinity)]
+1→[|1] ex→[powe(1)|2.718281828459045]
+8→[|8] logy→[8logxBasey|8] 2→[8logxBasey|2] =→[8logxBasey2|3]
+2→[|2] 7→[|27] yroot→[27yroot|27] 3→[27yroot|3] =→[27yroot3|3]
+1→[|1] EXP→[1e+0|1] 3→[1e+0|3] =→[1e+3|1000]
+2→[|2] +→[2+|2] 3→[2+|3] =→[2+3|5] *→[5*|5] 2→[5*|2] =→[5*2|10]
+2→[|2] +→[2+|2] =→[2+2|4]
+pi→[|3.141592653589793]
+4→[|4] 5→[|45] tan→[tand(45)|1]
+9→[|9] 0→[|90] cos→[cosd(90)|0]
+2→[|2] -→[2-|2] 5→[2-|5] =→[2-5|(-3)]
+0→[|0] /→[0/|0] 0→[0/|0] =→[0/0|NaN]
+8→[|8] neg→[|(-8)] cbrt→[cuberoot((-8))|-2]
+4→[|4] neg→[|(-4)] sqrt→[sqrt((-4))|(2i)]
+0→[|0] log→[log(0)|(-Infinity)]
+1→[|1] neg→[|(-1)] ln→[ln((-1))|(3.141592653589793i)]
+2→[|2] 0→[|20] 0→[|200] *→[200*|200] 1→[200*|1] 0→[200*|10] %→[200*10%|2000]
+5→[|5] inv→[reciproc(5)|0.2]
+3→[|3] sq→[sqr(3)|9]
+2→[|2] cube→[cube(2)|8]
+2→[|2] 10x→[powten(2)|100]
+2→[|2] sin→[sind(2)|0.03489949670250097] +→[sind(2)+|0.03489949670250097] 1→[sind(2)+|1] =→[sind(2)+1|1.034899496702501]
+2→[|2] +→[2+|2] 3→[2+|3] sin→[2+sind(3)|0.052335956242943835] =→[2+sind(3)|2.0523359562429437]
+(→[(|0] 2→[(|2] +→[(2+|2] 3→[(2+|3] )→[(2+3)|5] sq→[sqr(5)|25]
+1→[|1] 2→[|12] BS→[|1]
+2→[|2] +→[2+|2] 3→[2+|3] BS→[2+|0]
+2→[|2] +→[2+|2] 3→[2+|3] =→[2+3|5] BS→[|0]
+5→[|5] MS→[|5] C→[|0] MR→[|5]
+2→[|2] +→[2+|2] 3→[2+|3] =→[2+3|5] 4→[|4]
+2→[|2] .→[|2.] .→[|2.] 5→[|2.5]
+0→[|0] 0→[|0] 7→[|7]
+1→[|1] 0→[|10] sin→[sind(10)|0.17364817766693033] sin→[sind(sind(10))|0.0030307278006606064]
+6→[|6] 0→[|60] cos→[cosd(60)|0.5000000000000001] +→[cosd(60)+|0.5000000000000001] 1→[cosd(60)+|1] =→[cosd(60)+1|1.5]
+1→[|1] 8→[|18] 0→[|180] sin→[sind(180)|0]
+3→[|3] 6→[|36] 0→[|360] cos→[cosd(360)|1]
+1→[|1] 3→[|13] 5→[|135] tan→[tand(135)|-1]
+9→[|9] 0→[|90] tan→[tand(90)|Math Error]
+3→[|3] 0→[|30] asin→[asind(30)|(90 - 4.0940666686320855i)]
+0→[|0] .→[|.] 5→[|.5] asin→[asind(0.5)|30.000000000000004]
+1→[|1] 7→[|17] 0→[|170] fact→[fact(170)|7.257415615307998e+306]
+3→[|3] .→[|3.] 5→[|3.5] fact→[fact(3.5)|11.631728396567446]
+2→[|2] neg→[|(-2)] fact→[fact((-2))|0]
+1→[|1] sinh→[sinhd(1)|1.1752011936438014]
+2→[|2] pow→[2^|2] neg→[2^|(-2)]
+(→[(|0] (→[((|0] 2→[((|2]
+)→[|0] 2→[|2]
+8→[|8] log2→[logXbase2(8)|3]
+1→[|1] acos→[acosd(1)|0]
+1→[|1] atan→[atand(1)|45]
+5→[|5] neg→[|(-5)] abs→[abs((-5))|5]
+1→[|1] asinh→[sinh-1d(1)|0.881373587019543]
+2→[|2] acosh→[cosh-1d(2)|1.3169578969248166]
+0→[|0] .→[|.] 5→[|.5] atanh→[tanh-1d(0.5)|0.5493061443340549]
+2→[|2] cosh→[coshd(2)|3.7621956910836314]
+1→[|1] tanh→[tanhd(1)|0.7615941559557649]
+2→[|2] (→[(|0] 3→[(|3]
+2→[|2] +→[2+|2] 3→[2+|3] =→[2+3|5] sq→[sqr(5)|25]
+2→[|2] +→[2+|2] 3→[2+|3] =→[2+3|5] +→[5+|5] =→[5+5|10] =→[5+5|10]
+(→[(|0] 2→[(|2] +→[(2+|2] 3→[(2+|3] =→[(2+3)|5]
+1→[|1] e→[|2.718281828459045]
+2→[|2] *→[2*|2] (→[2*(|0] 3→[2*(|3] +→[2*(3+|3] 4→[2*(3+|4] )→[2*(3+4)|7] =→[2*(3+4)|14]
+5→[|5] .→[|5.] BS→[|5]
+2→[|2] +→[2+|2] BS→[2+|0]
+2→[|2] sin→[sind(2)|0.03489949670250097] 5→[|5]
+(→[(|0] 2→[(|2] )→[(2)|2] 3→[|3]
+`;
+
+{
+  const fails: string[] = [];
+  for (const line of TRACES.trim().split("\n")) {
+    let s: CalcState = { ...initialCalc };
+    for (const step of line.match(/\S+?→\[[^\]]*\]/g)!) {
+      const m = /^(.+?)→\[(.*)\|(.*)\]$/.exec(step)!;
+      s = press(s, m[1]);
+      const got = `${displayInput(s)}|${s.out}`;
+      if (got !== `${m[2]}|${m[3]}`) { fails.push(`${line}\n   at ${m[1]}: expected [${m[2]}|${m[3]}] got [${got}]`); break; }
+    }
+  }
+  if (fails.length) throw new Error(`${fails.length} trace(s) differ:\n` + fails.join("\n"));
 }
 
-eq("2+3*4", "14");
-eq("(2+3)*4", "20");
-eq("10-4-3", "3");
-eq("2^3^2", "512");
-eq("-2^2", "-4");
-eq("sin(30)", "0.5");
-eq("cos(180)", "-1");
-eq("sin(180)", "0");
-eq("asin(1)", "90");
-eq("sin(π/2)", "1", false);
-eq("5!", "120");
-eq("3!+1", "7");
-eq("2^10", "1024");
-eq("8 yroot 3", "2");
-eq("-8 yroot 3", "-2");
-eq("8 logy 2", "3");
-eq("7 mod 3", "1");
-eq("2E3", "2000");
-eq("log2(8)+ln(e)", "4");
-eq("sqrt(16", "4"); // unclosed paren auto-closed
-eq("50%", "0.5");
-eq("recip(4)", "0.25");
-eq("1/0", "Error");
-
-let threw = false;
-try { evaluate("2+*3"); } catch { threw = true; }
-if (!threw) throw new Error("2+*3 should be a syntax error");
-
-const st = (s: string, h: string, t: string) => {
-  const [a, b] = splitTail(s);
-  if (a !== h || b !== t) throw new Error(`splitTail(${s}) = [${a}|${b}]`);
-};
-st("2+30", "2+", "30");
-st("2*sin(3+4)", "2*", "sin(3+4)");
-st("2 mod (3)", "2 mod ", "(3)");
-st("1+e", "1+", "e");
-st("2+", "2+", "");
-
-console.log("calc tests passed");
+{ // memory keys accumulate: M+ twice on 5 with 5 stored -> 15
+  let s: CalcState = { ...initialCalc, mem: 5 };
+  for (const k of ["C", "5", "M+", "M+", "MR"]) s = press(s, k);
+  if (s.out !== "15") throw new Error("got " + s.out);
+}
