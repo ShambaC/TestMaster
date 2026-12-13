@@ -10,7 +10,7 @@
     "seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "test:db": "tsx --env-file=.env --test src/ai/agent.test.ts src/lib/aiConfig.test.ts src/security.test.ts"
+    "test:db": "tsx --env-file=.env --test src/ai/agent.test.ts src/lib/aiConfig.test.ts src/lib/assets.test.ts src/security.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

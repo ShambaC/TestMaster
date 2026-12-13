@@ -1,4 +1,5 @@
 import { app } from "./app.ts";
+import { scheduleAssetCleanup } from "./lib/assets.ts";
 
 const prod = process.env.NODE_ENV === "production";
 /** Misconfiguration is fatal in production, a warning in dev. */
@@ -14,3 +15,4 @@ if (process.env.ADMIN_EMAIL || process.env.ADMIN_PASSWORD) console.warn("WARNING
 
 const port = Number(process.env.PORT ?? 4000);
 app.listen(port, () => console.log(`API on http://localhost:${port}`));
+scheduleAssetCleanup();

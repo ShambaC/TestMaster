@@ -173,7 +173,7 @@ pnpm test:db
 - **API keys.** Encrypted at rest with AES-256-GCM using `SECRETS_KEY`.
 - **Headers.** Strict CSP (same origin only, no framing), `nosniff`, HSTS in production.
 - **Rate limits.** Login and setup: 10 per 15 minutes per IP. AI import: 20 per hour. API: 600 per minute.
-- **Uploads.** PNG, JPEG, WebP and GIF only, checked by file signature. SVG is rejected.
+- **Uploads.** PNG, JPEG, WebP and GIF only, checked by file signature. SVG is rejected. Images no test uses any more (deleted tests, replaced images) are deleted automatically once they are a day old. Uploaded papers for AI import are never stored: they stay in memory for the job only.
 - **Database.** Use TLS (`sslmode=require`). Neon encrypts data at rest and offers point-in-time restore.
 - **Secrets.** Keep `SECRETS_KEY` and `JWT_SECRET` only in `.env` on the server. Changing `JWT_SECRET` logs everyone out; changing `SECRETS_KEY` means re-entering AI keys.
 
