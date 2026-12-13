@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -138,29 +139,39 @@ r.put("/tests/:id", async (req, res) => {
   const all = b.sections.flatMap((s) => s.questions);
   if (b.published && (!all.length || all.some(unkeyed))) throw new HttpError(422, "Cannot publish: the test needs questions and every question needs an answer key");
 
-  await prisma.$transaction(async (tx) => {
-    const old = await tx.test.findUnique({ where: { id }, include: { sections: { include: { questions: { select: { id: true } } } } } });
-    if (!old) throw new HttpError(404, "Test not found");
-    const oldSections = new Set(old.sections.map((s) => s.id));
-    const oldQuestions = new Set(old.sections.flatMap((s) => s.questions.map((q) => q.id)));
-    await tx.test.update({ where: { id }, data: settingsData(b) });
-
-    const keepS: string[] = [];
-    const keepQ: string[] = [];
-    for (const [i, s] of b.sections.entries()) {
-      const data = { name: s.name, order: i, durationMin: s.durationMin, maxAttempted: s.maxAttempted };
-      const sec = s.id && oldSections.has(s.id) ? await tx.section.update({ where: { id: s.id }, data }) : await tx.section.create({ data: { ...data, testId: id } });
-      keepS.push(sec.id);
-      for (const [j, q] of s.questions.entries()) {
-        const { id: qid, ...rest } = q;
-        const data = { ...rest, sectionId: sec.id, order: j, options: (q.type === "NAT" ? [] : q.options) as object, correct: q.correct as object };
-        const saved = qid && oldQuestions.has(qid) ? await tx.question.update({ where: { id: qid }, data }) : await tx.question.create({ data });
-        keepQ.push(saved.id);
-      }
-    }
-    await tx.question.deleteMany({ where: { section: { testId: id }, id: { notIn: keepQ } } });
-    await tx.section.deleteMany({ where: { testId: id, id: { notIn: keepS } } });
-  });
+  // Replace the sections and questions with a handful of batched queries: one query per question was a
+  // round trip each and broke the 5 s transaction limit on remote databases (Neon) for long tests.
+  // Existing ids are kept, because attempts store section and question ids in their layout JSON.
+  await prisma.$transaction(
+    async (tx) => {
+      const old = await tx.test.findUnique({ where: { id }, include: { sections: { include: { questions: { select: { id: true } } } } } });
+      if (!old) throw new HttpError(404, "Test not found");
+      // only ids that already belong to this test are reused, so a request cannot take over another test's rows
+      const oldSections = new Set(old.sections.map((s) => s.id));
+      const oldQuestions = new Set(old.sections.flatMap((s) => s.questions.map((q) => q.id)));
+      const taken = new Set<string>();
+      const keep = (cid: string | undefined, known: Set<string>) => {
+        const out = cid && known.has(cid) && !taken.has(cid) ? cid : randomUUID(); // a repeated id gets a fresh one
+        taken.add(out);
+        return out;
+      };
+      const sections = b.sections.map((s, i) => ({ id: keep(s.id, oldSections), testId: id, name: s.name, order: i, durationMin: s.durationMin, maxAttempted: s.maxAttempted }));
+      const questions = b.sections.flatMap((s, i) =>
+        s.questions.map(({ id: qid, ...rest }, j) => ({
+          ...rest,
+          id: keep(qid, oldQuestions),
+          sectionId: sections[i].id,
+          order: j,
+          options: (rest.type === "NAT" ? [] : rest.options) as object,
+          correct: rest.correct as object,
+        })),
+      );
+      await tx.test.update({ where: { id }, data: settingsData(b) });
+      await tx.section.deleteMany({ where: { testId: id } }); // cascades to the questions
+      await tx.section.createMany({ data: sections });
+      if (questions.length) await tx.question.createMany({ data: questions });
+    },
+  );
   res.json(await adminTest(id));
 });
 

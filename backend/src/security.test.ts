@@ -88,6 +88,42 @@ test("AI import: an answer key needs its paper; FULL takes one paper", async () 
   }
 });
 
+test("saving a test: batched, keeps ids, never takes another test's rows", async () => {
+  const call = async (method: string, path: string, body?: unknown) => {
+    const r = await fetch(`${base}/api/admin${path}`, { method, headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+    assert.equal(r.status, 200, `${method} ${path}: ${r.status}`);
+    return r.json() as Promise<{ id: string; sections: { id: string; name: string; questions: { id: string; text: string }[] }[] }>;
+  };
+  const mcq = (text: string, id?: string) => ({ id, type: "MCQ", text, options: [{ id: "A", text: "a" }, { id: "B", text: "b" }], correct: ["A"] });
+  const a = await call("POST", "/tests", { title: "save-test A" });
+  const other = await call("POST", "/tests", { title: "save-test B" });
+  try {
+    const otherQ = (await call("PUT", `/tests/${other.id}`, { title: "save-test B", sections: [{ name: "X", questions: [mcq("other")] }] })).sections[0].questions[0];
+    const big = Array.from({ length: 80 }, (_, i) => mcq(`q${i}`));
+    const first = await call("PUT", `/tests/${a.id}`, { title: "save-test A", sections: [{ name: "S1", questions: big.slice(0, 40) }, { name: "S2", questions: big.slice(40) }] });
+    assert.deepEqual(first.sections.map((s) => s.questions.length), [40, 40]);
+    const [s1, s2] = first.sections;
+    // reorder sections, drop s1's first question, edit one, add one, and try to claim the other test's question
+    const second = await call("PUT", `/tests/${a.id}`, {
+      title: "save-test A",
+      sections: [
+        { id: s2.id, name: "S2", questions: s2.questions.map((q) => mcq(q.text, q.id)) },
+        { id: s1.id, name: "S1", questions: [mcq("edited", s1.questions[1].id), ...s1.questions.slice(2).map((q) => mcq(q.text, q.id)), mcq("new"), mcq("stolen", otherQ.id)] },
+      ],
+    });
+    assert.deepEqual(second.sections.map((s) => s.id), [s2.id, s1.id]);
+    assert.deepEqual(second.sections[0].questions.map((q) => q.id), s2.questions.map((q) => q.id));
+    const qs = second.sections[1].questions;
+    assert.equal(qs.length, 41);
+    assert.deepEqual([qs[0].id, qs[0].text], [s1.questions[1].id, "edited"]);
+    assert.ok(!qs.some((q) => q.id === s1.questions[0].id), "dropped question is gone");
+    assert.notEqual(qs.at(-1)!.id, otherQ.id, "another test's question id is not reused");
+    assert.deepEqual((await call("GET", `/tests/${other.id}`)).sections[0].questions.map((q) => [q.id, q.text]), [[otherQ.id, "other"]]);
+  } finally {
+    await prisma.test.deleteMany({ where: { id: { in: [a.id, other.id] } } });
+  }
+});
+
 test("security headers", async () => {
   const r = await fetch(`${base}/api/health`);
   assert.match(r.headers.get("content-security-policy")!, /default-src 'self'.*frame-ancestors 'none'/);
