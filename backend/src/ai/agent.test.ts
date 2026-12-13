@@ -81,7 +81,7 @@ test("anthropic: crop, check the crop, submit; invented URLs are stripped", asyn
   assert.equal(assets.length, 1);
   const row = await prisma.asset.findUnique({ where: { id: assets[0] } });
   assert.equal(row?.mime, "image/png");
-  assert.deepEqual(progress, ["Cropped figure 1"]);
+  assert.deepEqual(progress, ["AI step 1", "AI step 1 · 1 figure cropped", "AI step 2 · 1 figure cropped"]);
   const q = (toTestCreate(p, params, new Set(assets)).sections!.create as any[])[0].questions.create[0];
   assert.equal(q.text, `Find x. ![Figure](/api/assets/${assets[0]}) *Figure*`);
   assert.equal(q.needsFigure, true, "the invented figure is flagged for the admin");
@@ -163,7 +163,7 @@ test("web (anthropic): submit before searching is refused; pause_turn resumes wi
   };
   const p = await runGenerate(anthropic, web, (s) => progress.push(s), call);
   assert.equal(bodies.length, 3);
-  assert.deepEqual(progress, ["Web searches: 1"]);
+  assert.deepEqual(progress, ["AI step 1", "AI step 2", "AI step 2 · 1 web search"]);
   const t = toTestCreate(p, { ...web, fileNames: [] });
   assert.deepEqual(t.tags, ["ai-web"]);
   assert.match(String(t.description), /web search: 10 GATE CS/);
@@ -184,7 +184,26 @@ test("web (openai-compatible): host gate, built-in search, JSON answer with sche
     assert.match(String(body.messages.at(-1)!.content), /does not match the schema/);
     return choice("```json\n" + JSON.stringify(webPaper()) + "\n```");
   };
-  const p = await runGenerate(router, web, () => {}, call);
+  const progress: string[] = [];
+  const p = await runGenerate(router, web, (s) => progress.push(s), call);
   assert.equal(turn, 2);
+  assert.ok(progress.includes("AI step 1 · 1 web search · fixing format problems (retry 1 of 2)"), progress.join(" | "));
   assert.equal(p.sections[0].questions[0].text, "Q");
+});
+
+test("a finished job keeps a summary of what to review", async () => {
+  const { finish } = await import("./routes.ts");
+  const fig = await prisma.asset.create({ data: { mime: "image/png", data: new Uint8Array([1]) }, select: { id: true } });
+  const spare = await prisma.asset.create({ data: { mime: "image/png", data: new Uint8Array([1]) }, select: { id: true } });
+  const p = paper(`see ![Figure](/api/assets/${fig.id})`);
+  const q = p.sections[0].questions[0];
+  p.sections[0].questions.push({ ...q, text: "Q2", needsFigure: true, answerSource: "AI_SOLVED" }, { ...q, text: "Q3", answerSource: "AI_SOLVED" });
+  const job = await prisma.aiJob.create({ data: { mode: "FULL", params: {} } });
+  await finish(job.id, p, params, [fig.id, spare.id]);
+  const done = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
+  await prisma.test.delete({ where: { id: done.testId! } });
+  await prisma.aiJob.delete({ where: { id: job.id } });
+  await prisma.asset.deleteMany({ where: { id: { in: [fig.id, spare.id] } } });
+  assert.equal(done.status, "DONE");
+  assert.equal(done.progress, "3 questions · 1 figure · 1 figure to upload · 2 answered by the AI");
 });

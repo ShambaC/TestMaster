@@ -137,16 +137,30 @@ async function run(id: string, files: Express.Multer.File[], params: AiImportPar
   await finish(id, await runImport(cfg, pages, params, progress, assets), params, assets);
 }
 
-async function finish(id: string, paper: Paper, params: AiImportParams & { fileNames: string[] }, assets: string[]) {
-  await prisma.aiJob.update({ where: { id }, data: { progress: "Saving test…" } });
+export async function finish(id: string, paper: Paper, params: AiImportParams & { fileNames: string[] }, assets: string[]) {
+  const count = paper.sections.reduce((n, s) => n + s.questions.length, 0);
+  await prisma.aiJob.update({ where: { id }, data: { progress: `Saving test: ${plural(count, "question")}…` } });
   const data = toTestCreate(paper, params, new Set(assets));
   const test = await prisma.test.create({ data, select: { id: true } });
   // the test now owns its figures: a later failure must not delete them
   const used = JSON.stringify(data);
   const unused = assets.splice(0).filter((a) => !used.includes(`/api/assets/${a}`)); // superseded re-crops, unused figures
-  await prisma.aiJob.update({ where: { id }, data: { status: "DONE", testId: test.id, error: null, progress: null } });
+  const figures = new Set(used.match(/\/api\/assets\/\w+/g)).size;
+  // kept on the finished job: what to check before publishing
+  const qs = await prisma.question.findMany({ where: { section: { testId: test.id } }, select: { needsFigure: true, answerSource: true } });
+  const missing = qs.filter((q) => q.needsFigure).length;
+  const solved = qs.filter((q) => q.answerSource === "AI_SOLVED").length;
+  const summary = [
+    plural(qs.length, "question"),
+    plural(figures, "figure"),
+    missing ? `${plural(missing, "figure")} to upload` : "",
+    solved ? `${solved} answered by the AI` : "",
+  ].filter(Boolean).join(" · ");
+  await prisma.aiJob.update({ where: { id }, data: { status: "DONE", testId: test.id, error: null, progress: summary } });
   if (unused.length) await prisma.asset.deleteMany({ where: { id: { in: unused } } });
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function fail(id: string, e: unknown, cfg: AiConfig, assets: string[]) {
   const error = errorMessage(e, cfg);

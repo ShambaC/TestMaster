@@ -9,6 +9,11 @@ const MAX_PAPERS = 10; // same limit as the server
 type Row = { id: number; paper: File | null; key: File | null };
 let rowId = 0;
 const newRow = (): Row => ({ id: ++rowId, paper: null, key: null });
+const busyJob = (j: AiJob) => j.status === "PENDING" || j.status === "RUNNING";
+const elapsed = (from: number, to: number) => {
+  const s = Math.max(0, Math.round((to - from) / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+};
 
 export default function AiImport() {
   const settings = useApi<AiSettings>("/admin/settings");
@@ -30,12 +35,18 @@ export default function AiImport() {
   const s = settings.data;
   // local servers (Ollama, LM Studio) need no key; same rule as the server
   const noKey = s && !s[s.provider].hasKey && !(s.provider === "openai" && /^https?:\/\/(localhost|127\.0\.0\.1)/.test(s.openai.baseUrl));
-  const active = jobs.data?.some((j) => j.status === "PENDING" || j.status === "RUNNING");
+  const active = jobs.data?.some(busyJob);
   useEffect(() => {
     if (!active) return;
     const t = setTimeout(jobs.reload, 4000);
     return () => clearTimeout(t);
   }, [active, jobs.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [active]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,8 +126,10 @@ export default function AiImport() {
               <tr key={j.id}><td>{new Date(j.createdAt).toLocaleString()}</td><td>{j.mode}</td>
                 <td>{j.params.title || (j.mode === "WEB" ? j.params.prompt : (j.params.files?.map((f) => (f.key ? `${f.paper} (key: ${f.key})` : f.paper)) ?? j.params.fileNames).join(", "))}</td>
                 <td><span className={"adm-badge " + (j.status === "DONE" ? "adm-ok" : j.status === "FAILED" ? "adm-bad" : "")}>{j.status}</span>
-                  {j.status === "RUNNING" && j.progress && <div className="adm-hint">{j.progress}</div>}</td>
-                <td>{j.status === "DONE" && j.testId ? <Link to={`/admin/tests/${j.testId}`}>Review test</Link> : j.status === "FAILED" ? <span className="adm-err">{j.error}</span> : ""}</td></tr>
+                  {" "}<span className="adm-hint">{busyJob(j) ? elapsed(Date.parse(j.createdAt), now) : `took ${elapsed(Date.parse(j.createdAt), Date.parse(j.updatedAt))}`}</span>
+                  {busyJob(j) && j.progress && <div className="adm-hint">{j.progress}</div>}</td>
+                <td>{j.status === "DONE" && j.testId ? <><Link to={`/admin/tests/${j.testId}`}>Review test</Link>{j.progress && <div className="adm-hint">{j.progress}</div>}</>
+                  : j.status === "FAILED" ? <span className="adm-err">{j.error}</span> : ""}</td></tr>
             ))}
             {jobs.data?.length === 0 && <tr><td colSpan={5}>No imports yet.</td></tr>}
           </tbody>

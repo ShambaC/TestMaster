@@ -74,7 +74,20 @@ interface Ctx {
   onProgress: (p: string) => unknown;
   requireSearch?: boolean; // web generation where searches are visible: no paper before a search
   searches?: number;
+  turn?: number; // current model call, 1-based
 }
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("h") ? "es" : "s"}`;
+/** One status line for the jobs table, e.g. "AI step 3 · 5 figures cropped · fixing format problems". */
+const report = (ctx: Ctx, note?: string) =>
+  ctx.onProgress(
+    [
+      `AI step ${ctx.turn ?? 1}`,
+      ctx.assets.length ? `${plural(ctx.assets.length, "figure")} cropped` : "",
+      ctx.searches ? plural(ctx.searches, "web search") : "",
+      note ?? "",
+    ].filter(Boolean).join(" · "),
+  );
 const NO_SEARCH = "Search the web for suitable questions first, then submit the paper.";
 const issues = (e: z.ZodError) =>
   e.issues
@@ -99,7 +112,7 @@ async function execute(ctx: Ctx, c: Call): Promise<Result> {
     }
     const asset = await prisma.asset.create({ data: { mime: "image/png", data: new Uint8Array(crop.png) }, select: { id: true } });
     ctx.assets.push(asset.id);
-    await ctx.onProgress(`Cropped figure ${ctx.assets.length}`);
+    await report(ctx);
     const out = { url: `/api/assets/${asset.id}`, width: crop.width, height: crop.height };
     return { id: c.id, text: `${JSON.stringify(out)}\nThe crop is shown. If anything is cut off or it includes unrelated text, crop again.`, image: crop.preview };
   }
@@ -111,6 +124,7 @@ async function execute(ctx: Ctx, c: Call): Promise<Result> {
       return { id: c.id, text: "Received." };
     }
     if (++ctx.submitErrors > MAX_SUBMIT_RETRIES) throw new Error("The model returned malformed data; try again");
+    await report(ctx, `fixing format problems (retry ${ctx.submitErrors} of ${MAX_SUBMIT_RETRIES})`);
     return err(`The paper does not match the schema. Fix these and call submit_paper again:\n${issues(p.error)}`);
   }
   return err(`Unknown tool ${c.name}`);
@@ -135,13 +149,15 @@ function paperFromText(text: string): Paper | string | undefined {
 export async function runLoop(provider: Provider, ctx: Ctx): Promise<Paper> {
   let nudged = false;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
+    ctx.turn = turn + 1;
+    await report(ctx);
     const t = await provider.next();
     // before running tools: a cut-off response may carry a truncated submit_paper
     if (t.stop === "length") throw new Error("Paper too long for one import; split the PDF and import parts separately");
     if (t.stop === "refusal") throw new Error("The model declined this request");
     if (t.searches) {
       ctx.searches = (ctx.searches ?? 0) + t.searches;
-      await ctx.onProgress(`Web searches: ${ctx.searches}`);
+      await report(ctx);
     }
     if (t.calls.length) {
       const results: Result[] = [];
@@ -153,6 +169,7 @@ export async function runLoop(provider: Provider, ctx: Ctx): Promise<Paper> {
     const p = paperFromText(t.text);
     if (typeof p === "string") {
       if (++ctx.submitErrors > MAX_SUBMIT_RETRIES) throw new Error("The model returned malformed data; try again");
+      await report(ctx, `fixing format problems (retry ${ctx.submitErrors} of ${MAX_SUBMIT_RETRIES})`);
       provider.nudge(`The paper JSON does not match the schema. Fix these and reply with the complete corrected paper:\n${p}`);
       continue;
     }
