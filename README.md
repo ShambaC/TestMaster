@@ -31,6 +31,7 @@
 - **Student panel.** Sign up, take tests, resume an attempt, and review results by section, topic and question, with solutions.
 - **Admin panel.** Build tests with MCQ, MSQ and NAT questions in Markdown and LaTeX, with images. Marking presets (JEE Main, GATE, JEE Advanced partial marking), shuffling, "attempt any N" sections, attempt limits and availability windows.
 - **AI import.** Upload sample papers (PDF or images). The AI copies the full paper into a draft test, or builds a short topic test from it. Diagrams are cropped from the pages automatically. Works with Claude or any OpenAI-compatible API.
+- **AI from the web.** Describe the paper you want (exam, subjects, difficulty, number of questions) and the AI searches the internet for real questions and builds a draft test, with a source link in each solution.
 - **Secure by default.** Encrypted API keys, bcrypt passwords, strict CSP, rate limits and upload checks. See [Security](#security).
 
 ## Deploy with Docker
@@ -98,7 +99,15 @@ Open **Admin > Settings** and pick a provider:
 - **Anthropic Claude.** Paste a key from [console.anthropic.com](https://console.anthropic.com). The default model is `claude-opus-5-5`.
 - **OpenAI-compatible.** Any chat-completions API: OpenAI, OpenRouter, Google Gemini, Groq, or a local Ollama or LM Studio. Set the base URL, model and key. The model must support images and tool calling.
 
+After entering a key, click **Fetch available models** to pick the model from the provider's list. One model is used for every AI task.
+
 The server renders each PDF page to an image and sends it with the page text. The model calls a `crop_figure` tool to cut each diagram out of the page, checks the crop, and puts it in the question. It finishes by calling `submit_paper` with the whole paper. Only a figure it cannot crop is flagged for you to upload. Up to 60 pages per import.
+
+### Generate a paper from the web
+
+On **Admin > AI Import**, choose **WEB**, describe the paper and set the question count. The AI searches the web, copies questions with their published answers where it can, and writes a solution with a source link for each. Questions are text only (no figures). The result is an unpublished draft for you to review.
+
+Web search works with **Anthropic Claude** (built-in web search and page fetch), **OpenAI** with a search model (its name contains `search`), and **OpenRouter** (any model, through its web plugin). Other OpenAI-compatible providers have no web search.
 
 ## Local development
 

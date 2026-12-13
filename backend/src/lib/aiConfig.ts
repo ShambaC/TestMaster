@@ -1,4 +1,4 @@
-import type { AiProvider, AiSettings, AiSettingsUpdate } from "@tm/shared";
+import type { AiModelsRequest, AiProvider, AiSettings, AiSettingsUpdate } from "@tm/shared";
 import { prisma } from "../db.ts";
 import { HttpError } from "../auth.ts";
 import { decrypt, encrypt, isEncrypted, secretsReady } from "./secrets.ts";
@@ -65,17 +65,23 @@ export async function getAiSettings(): Promise<AiSettings> {
   };
 }
 
-/** Decrypted config of the selected provider, for the import job. Throws 400 when unusable. */
-export async function getAiConfig(): Promise<AiConfig> {
+/**
+ * Decrypted config of the selected provider, for AI jobs. Throws 400 when unusable.
+ * `o` overrides the provider, key and base URL with unsaved values (model list in Settings).
+ */
+export async function getAiConfig(o?: AiModelsRequest): Promise<AiConfig> {
   const m = await rows();
-  const provider = (m.get(K.provider) as AiProvider) || "anthropic";
+  const provider = o?.provider ?? ((m.get(K.provider) as AiProvider) || "anthropic");
   if (provider === "anthropic") {
-    const apiKey = reveal(m.get(K.anthropicKey)) || process.env.ANTHROPIC_API_KEY?.trim() || "";
+    const apiKey = o?.apiKey?.trim() || reveal(m.get(K.anthropicKey)) || process.env.ANTHROPIC_API_KEY?.trim() || "";
     if (!apiKey) throw new HttpError(400, "No Anthropic API key configured. Add one in Admin > Settings.");
     return { provider, apiKey, model: m.get(K.anthropicModel) || DEFAULTS.anthropicModel, baseUrl: null };
   }
-  const apiKey = reveal(m.get(K.openaiKey)) || process.env.OPENAI_API_KEY?.trim() || "";
-  const baseUrl = m.get(K.openaiBaseUrl) || DEFAULTS.openaiBaseUrl;
+  const saved = m.get(K.openaiBaseUrl) || DEFAULTS.openaiBaseUrl;
+  const baseUrl = o?.baseUrl?.trim().replace(/\/+$/, "") || saved;
+  // the stored key belongs to the saved base URL: never send it to another host
+  const stored = baseUrl === saved ? reveal(m.get(K.openaiKey)) || process.env.OPENAI_API_KEY?.trim() || "" : "";
+  const apiKey = o?.apiKey?.trim() || stored;
   // local servers (Ollama, LM Studio) accept any key
   if (!apiKey && !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(baseUrl)) throw new HttpError(400, "No API key configured for the OpenAI-compatible provider. Add one in Admin > Settings.");
   return { provider, apiKey: apiKey || "none", model: m.get(K.openaiModel) || DEFAULTS.openaiModel, baseUrl };

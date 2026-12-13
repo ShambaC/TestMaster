@@ -5,7 +5,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type OpenAI from "openai";
 import { prisma } from "../db.ts";
 import type { AiConfig } from "../lib/aiConfig.ts";
-import { MAX_TURNS, errorMessage, runImport, type AnthropicCall, type OpenAICall } from "./agent.ts";
+import { MAX_TURNS, WEB_UNSUPPORTED, errorMessage, runGenerate, runImport, type AnthropicCall, type OpenAICall } from "./agent.ts";
 import { toTestCreate, type Paper } from "./mapping.ts";
 import { renderPages, type Page } from "./pages.ts";
 import { tinyPdf } from "./pages.test.ts";
@@ -117,4 +117,60 @@ test("openai-compatible: crop images follow the tool messages; plain JSON answer
 
 test("errors never contain the key", () => {
   assert.equal(errorMessage(new Error(`boom ${anthropic.apiKey}`), anthropic), "boom •••");
+});
+
+const web = { mode: "WEB" as const, prompt: "10 GATE CS questions on graphs", questionCount: 1 };
+const webPaper = () => ({ ...paper("Q"), sections: [{ ...paper("Q").sections[0], questions: [{ ...paper("Q").sections[0].questions[0], answerSource: "KEY" as const, sourcePage: null }] }] });
+
+test("web (anthropic): submit before searching is refused; pause_turn resumes with the container", async () => {
+  const progress: string[] = [];
+  const bodies: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  const call: AnthropicCall = async (body) => {
+    bodies.push({ ...body, messages: [...body.messages] });
+    const t = bodies.length;
+    if (t === 1) {
+      const types = (body.tools ?? []).map((x) => ("type" in x && x.type ? x.type : x.name));
+      assert.deepEqual(types, ["web_search_20260318", "web_fetch_20260318", "submit_paper"]);
+      return msg([use("s0", "submit_paper", webPaper())]);
+    }
+    if (t === 2) {
+      const last = body.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[];
+      assert.equal(last[0].is_error, true);
+      assert.match(JSON.stringify(last[0].content), /Search the web/);
+      const search = [
+        { type: "server_tool_use", id: "srv1", name: "web_search", input: { query: "gate graphs" } },
+        { type: "web_search_tool_result", tool_use_id: "srv1", content: [{ type: "web_search_result", url: "https://example.org", title: "x", encrypted_content: "e", page_age: null }] },
+      ];
+      return { ...msg(search, "pause_turn"), container: { id: "cnt1", expires_at: "" } } as unknown as Anthropic.Message;
+    }
+    assert.equal(body.messages.at(-1)!.role, "assistant", "a paused turn is resent without a user message");
+    assert.equal(body.container, "cnt1");
+    return msg([use("s1", "submit_paper", webPaper())]);
+  };
+  const p = await runGenerate(anthropic, web, (s) => progress.push(s), call);
+  assert.equal(bodies.length, 3);
+  assert.deepEqual(progress, ["Web searches: 1"]);
+  const t = toTestCreate(p, { ...web, fileNames: [] });
+  assert.deepEqual(t.tags, ["ai-web"]);
+  assert.match(String(t.description), /web search: 10 GATE CS/);
+  assert.equal(t.durationMin, 3, "WEB duration defaults to 3 min per question");
+});
+
+test("web (openai-compatible): host gate, built-in search, JSON answer with schema feedback", async () => {
+  const local: AiConfig = { ...openai };
+  assert.throws(() => runGenerate(local, web, () => {}), new RegExp(WEB_UNSUPPORTED.slice(0, 20)));
+  const router: AiConfig = { provider: "openai", apiKey: "sk-or-test-123456", model: "x/y", baseUrl: "https://openrouter.ai/api/v1" };
+  let turn = 0;
+  const call: OpenAICall = async (body) => {
+    turn++;
+    assert.deepEqual((body as unknown as { plugins: unknown }).plugins, [{ id: "web" }]);
+    assert.equal(body.tools, undefined);
+    const choice = (content: string) => ({ choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content, annotations: [{ type: "url_citation", url_citation: { url: "https://example.org" } }] } }] }) as unknown as OpenAI.Chat.ChatCompletion;
+    if (turn === 1) return choice("```json\n" + JSON.stringify({ title: "T" }) + "\n```");
+    assert.match(String(body.messages.at(-1)!.content), /does not match the schema/);
+    return choice("```json\n" + JSON.stringify(webPaper()) + "\n```");
+  };
+  const p = await runGenerate(router, web, () => {}, call);
+  assert.equal(turn, 2);
+  assert.equal(p.sections[0].questions[0].text, "Q");
 });

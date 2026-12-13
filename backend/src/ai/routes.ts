@@ -7,7 +7,8 @@ import { HttpError, requireAdmin } from "../auth.ts";
 import { getAiConfig, type AiConfig } from "../lib/aiConfig.ts";
 import { toTestCreate } from "./mapping.ts";
 import { renderPages } from "./pages.ts";
-import { errorMessage, runImport } from "./agent.ts";
+import { errorMessage, listModels, openaiWebSearch, runGenerate, runImport, WEB_UNSUPPORTED } from "./agent.ts";
+import type { Paper } from "./mapping.ts";
 
 const r = Router();
 r.use(requireAdmin);
@@ -28,6 +29,13 @@ const paramsSchema = z.object({
   questionCount: num.max(200).optional(),
   durationMin: num.max(1440).optional(),
   notes: z.string().max(5000).optional(),
+});
+const webSchema = z.object({
+  mode: z.literal("WEB"),
+  prompt: z.string().trim().min(3).max(5000),
+  questionCount: num.max(100).optional(),
+  title: z.string().max(200).optional(),
+  durationMin: num.max(1440).optional(),
 });
 
 type Row = { id: string; status: string; mode: string; params: unknown; error: string | null; progress: string | null; testId: string | null; createdAt: Date; updatedAt: Date };
@@ -62,6 +70,37 @@ r.post("/import", async (req: Request, res: Response) => {
     .finally(() => active.delete(job.id));
 });
 
+r.post("/generate", async (req, res) => {
+  const cfg = await getAiConfig();
+  const params = { ...webSchema.parse(req.body ?? {}), fileNames: [] as string[] };
+  if (cfg.provider === "openai" && !openaiWebSearch(cfg)) throw new HttpError(400, WEB_UNSUPPORTED);
+  const job = await prisma.aiJob.create({ data: { mode: params.mode, params } });
+  active.add(job.id);
+  res.json(toJob(job));
+  const progress = (p: string) => prisma.aiJob.update({ where: { id: job.id }, data: { progress: p } });
+  (async () => {
+    await prisma.aiJob.update({ where: { id: job.id }, data: { status: "RUNNING", progress: "Searching the web…" } });
+    await finish(job.id, await runGenerate(cfg, params, progress), params, []);
+  })()
+    .catch((e) => fail(job.id, e, cfg, []))
+    .finally(() => active.delete(job.id));
+});
+
+const modelsSchema = z.object({
+  provider: z.enum(["anthropic", "openai"]),
+  apiKey: z.string().max(500).optional(),
+  baseUrl: z.string().url().regex(/^https?:\/\//).max(500).optional(),
+});
+r.post("/models", async (req, res) => {
+  const cfg = await getAiConfig(modelsSchema.parse(req.body ?? {}));
+  try {
+    res.json({ models: await listModels(cfg) });
+  } catch (e) {
+    const notFound = (e as { status?: number }).status === 404;
+    throw new HttpError(502, notFound ? "This provider has no model list; type the model name instead." : errorMessage(e, cfg));
+  }
+});
+
 r.get("/jobs", async (_req, res) => {
   await prisma.aiJob.updateMany({
     where: { status: { in: ["PENDING", "RUNNING"] }, updatedAt: { lt: new Date(Date.now() - 30 * 60_000) }, id: { notIn: [...active] } },
@@ -82,8 +121,11 @@ async function run(id: string, files: Express.Multer.File[], params: AiImportPar
   await prisma.aiJob.update({ where: { id }, data: { status: "RUNNING", progress: "Reading files…" } });
   const pages = await renderPages(files, progress);
   await progress("Reading pages…");
-  const paper = await runImport(cfg, pages, params, progress, assets);
-  await progress("Saving test…");
+  await finish(id, await runImport(cfg, pages, params, progress, assets), params, assets);
+}
+
+async function finish(id: string, paper: Paper, params: AiImportParams & { fileNames: string[] }, assets: string[]) {
+  await prisma.aiJob.update({ where: { id }, data: { progress: "Saving test…" } });
   const data = toTestCreate(paper, params, new Set(assets));
   const test = await prisma.test.create({ data, select: { id: true } });
   // the test now owns its figures: a later failure must not delete them

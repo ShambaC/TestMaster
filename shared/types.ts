@@ -113,6 +113,8 @@ export interface AdminTest extends TestSettings {
 // GET    /assets/:id -> image bytes (public, cacheable)
 // GET    /admin/settings -> AiSettings ; PUT /admin/settings AiSettingsUpdate -> AiSettings
 // POST   /admin/ai/import (multipart: files[] pdf/png/jpg/webp up to 20MB each, + fields of AiImportParams) -> AiJob
+// POST   /admin/ai/generate AiImportParams (mode WEB, prompt) -> AiJob   (AI writes a paper from web search)
+// POST   /admin/ai/models AiModelsRequest -> {models: string[]}   (unsaved key/base URL allowed)
 // GET    /admin/ai/jobs -> AiJob[] ; GET /admin/ai/jobs/:id -> AiJob
 export type AiProvider = "anthropic" | "openai"; // "openai" = any OpenAI-compatible chat completions API
 export interface AiProviderSettings {
@@ -132,19 +134,26 @@ export interface AiSettingsUpdate {
   anthropic?: { apiKey?: string; model?: string };
   openai?: { apiKey?: string; model?: string; baseUrl?: string };
 }
+/** Omitted apiKey/baseUrl use the saved ones (the saved key only goes to the saved base URL). */
+export interface AiModelsRequest {
+  provider: AiProvider;
+  apiKey?: string;
+  baseUrl?: string;
+}
 export interface AiImportParams {
-  mode: "FULL" | "TOPIC"; // FULL: copy the paper as-is. TOPIC: build a short test on topics from it
+  mode: "FULL" | "TOPIC" | "WEB"; // FULL: copy the paper as-is. TOPIC: short test on topics from it. WEB: write a paper from web search, no files
   title?: string;
   topics?: string; // comma separated, TOPIC mode
-  questionCount?: number; // TOPIC mode
+  questionCount?: number; // TOPIC and WEB modes
+  prompt?: string; // WEB mode: what paper to make (exam, subjects, difficulty, question types...)
   durationMin?: number;
   notes?: string; // free-text extra instructions for the AI (marking scheme, answer key location...)
 }
 export interface AiJob {
   id: string;
   status: "PENDING" | "RUNNING" | "DONE" | "FAILED";
-  mode: "FULL" | "TOPIC";
-  params: AiImportParams & { fileNames: string[] };
+  mode: AiImportParams["mode"];
+  params: AiImportParams & { fileNames: string[] }; // fileNames is [] for WEB
   error: string | null;
   progress: string | null; // current step while RUNNING, e.g. "Cropped figure 7"
   testId: string | null;

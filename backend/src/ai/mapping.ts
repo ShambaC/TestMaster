@@ -137,15 +137,18 @@ export function toTestCreate(p: Paper, params: AiImportParams & { fileNames: str
   const sections = p.sections
     .map((s) => ({ name: s.name.trim() || "Section", questions: s.questions.filter((q) => q.text.trim()) }))
     .filter((s) => s.questions.length);
-  if (!sections.length) throw new Error("No questions found in the uploaded files");
+  if (!sections.length) throw new Error(params.mode === "WEB" ? "The model returned no questions" : "No questions found in the uploaded files");
   const count = sections.reduce((n, s) => n + s.questions.length, 0);
-  const duration = Math.round(params.durationMin ?? p.durationMin ?? (params.mode === "TOPIC" ? count * 3 : 180));
+  const duration = Math.round(params.durationMin ?? p.durationMin ?? (params.mode === "FULL" ? 180 : count * 3));
   return {
     title: params.title?.trim() || p.title.trim() || "AI import",
-    description: `AI import (${params.mode}) from ${params.fileNames.join(", ")}`,
+    description:
+      params.mode === "WEB"
+        ? `AI generated from web search: ${(params.prompt ?? "").trim().slice(0, 300)}`
+        : `AI import (${params.mode}) from ${params.fileNames.join(", ")}`,
     instructions: images(p.instructions, assets).text,
     published: false,
-    tags: ["ai-import"],
+    tags: [params.mode === "WEB" ? "ai-web" : "ai-import"],
     durationMin: duration >= 1 ? duration : 180,
     calculator: p.calculator,
     sections: {
