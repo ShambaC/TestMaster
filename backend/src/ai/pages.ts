@@ -8,7 +8,7 @@ import { createCanvas, loadImage, type Image } from "@napi-rs/canvas";
 // shortcut: OpenAI-compatible providers resize by their own rules, so their coordinates may be off; the returned crop lets the model re-crop.
 export const MAX_EDGE = 2576;
 export const MAX_TOKENS = 4784;
-export const MAX_PAGES = 60;
+export const MAX_PAGES = 100;
 const HIRES_EDGE = 4000;
 const MAX_TEXT = 8000; // chars of text layer per page
 const MAX_REQUEST_B64 = 64 * 1024 * 1024; // the Claude API caps a request at 128 MB; leave room for crops and history

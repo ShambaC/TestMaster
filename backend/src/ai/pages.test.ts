@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { cropFigure, cropRect, renderPages, resizedSize, type Page } from "./pages.ts";
+import { MAX_PAGES, cropFigure, cropRect, renderPages, resizedSize, type Page } from "./pages.ts";
 
 /** A one-page A4 PDF with a text line and a black 200x150 pt rectangle at (100, 300) from the bottom left. */
 export function tinyPdf(): Buffer {
@@ -67,7 +67,7 @@ test("image upload becomes one page; too many pages is a clear error", async () 
   assert.deepEqual([p.width, p.height], resizedSize(3000, 1000));
   assert.deepEqual([p.hiresW, p.hiresH], [3000, 1000]);
   const pdf = { originalname: "t.pdf", mimetype: "application/pdf", buffer: tinyPdf() };
-  await assert.rejects(renderPages(Array(61).fill(pdf)), /Too many pages \(61\)/);
+  await assert.rejects(renderPages(Array(MAX_PAGES + 1).fill(pdf)), new RegExp(`Too many pages \\(${MAX_PAGES + 1}\\)`));
   await assert.rejects(renderPages([{ ...pdf, buffer: Buffer.from("nope") }]), /Could not read t\.pdf/);
 });
 

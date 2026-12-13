@@ -101,7 +101,7 @@ Open **Admin > Settings** and pick a provider:
 
 After entering a key, click **Fetch available models** to pick the model from the provider's list. One model is used for every AI task.
 
-The server renders each PDF page to an image and sends it with the page text. The model calls a `crop_figure` tool to cut each diagram out of the page, checks the crop, and puts it in the question. It finishes by calling `submit_paper` with the whole paper. Only a figure it cannot crop is flagged for you to upload. Up to 60 pages per import, answer keys included.
+The server renders each PDF page to an image and sends it with the page text. The model calls a `crop_figure` tool to cut each diagram out of the page, checks the crop, and puts it in the question. It finishes by calling `submit_paper` with the whole paper. Only a figure it cannot crop is flagged for you to upload. Up to 100 pages per import, answer keys included (two GATE papers with their keys fit).
 
 ### Papers with a separate answer key
 

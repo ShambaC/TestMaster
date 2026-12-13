@@ -69,7 +69,7 @@ export default function AiImport() {
       <form className="adm-card adm-form" onSubmit={submit}>
         <p className="adm-hint"><b>FULL</b>: copy the whole paper as a full test. <b>TOPIC</b>: build a short test on chosen topics from one or more papers (add them one at a time).
           If a paper's official answer key is a separate file (as with GATE), add it next to that paper; the AI uses it instead of solving.
-          One import takes up to 60 pages in all, keys included (a GATE paper is about 36 pages).
+          One import takes up to 100 pages in all, keys included (a GATE paper with its key is about 38 pages).
           <b> WEB</b>: no files; the AI searches the internet for questions matching your request (needs Anthropic Claude, an OpenAI search model, or OpenRouter).
           Imports land as unpublished drafts; check flagged questions before publishing.
           Figures (diagrams, graphs, circuits, structures) are cropped from the pages automatically; only ones the AI could not crop are flagged for you to upload.</p>
