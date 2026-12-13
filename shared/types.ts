@@ -37,6 +37,8 @@ export interface User {
 }
 
 // ---------- auth ----------
+// GET  /auth/setup -> {needsSetup: boolean}   true until the first admin exists
+// POST /auth/setup {name,email,password(min 12)} -> AuthResult   creates the first admin; 409 once one exists
 // POST /auth/register {name,email,password} -> AuthResult
 // POST /auth/login {email,password} -> AuthResult
 // GET  /auth/me -> User

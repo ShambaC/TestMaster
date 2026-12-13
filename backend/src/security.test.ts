@@ -36,6 +36,12 @@ const upload = (bytes: Uint8Array, name: string, type: string) => {
 const login = (e: string, password: string) =>
   fetch(`${base}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: e, password }) });
 
+test("first-run setup is closed once an admin exists", async () => {
+  assert.deepEqual(await (await fetch(`${base}/api/auth/setup`)).json(), { needsSetup: false });
+  const r = await fetch(`${base}/api/auth/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "X", email: `takeover-${Date.now()}@example.com`, password: "a-long-password-123" }) });
+  assert.equal(r.status, 409);
+});
+
 test("security headers", async () => {
   const r = await fetch(`${base}/api/health`);
   assert.match(r.headers.get("content-security-policy")!, /default-src 'self'.*frame-ancestors 'none'/);

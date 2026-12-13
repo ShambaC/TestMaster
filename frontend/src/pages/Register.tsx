@@ -17,8 +17,8 @@ export default function Register() {
     <AuthCard label="Create account" submit={submit} footer={<>Already registered? <Link to="/login">Sign in</Link></>}>
       <label>Name<input required autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label>Password (min 6)<input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-      <label>Confirm password<input type="password" required minLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+      <label>Password (min 8)<input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <label>Confirm password<input type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
     </AuthCard>
   );
 }

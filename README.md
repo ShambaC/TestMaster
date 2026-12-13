@@ -61,7 +61,7 @@ Two services start:
 | `frontend` | `FRONTEND_PORT` (default 8080) | nginx serving the app and proxying `/api` to the backend. **Open this one.** |
 | `backend` | `BACKEND_PORT` (default 4000) | The API. Applies database migrations on every start. |
 
-Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. That account is created or updated on every start.
+Open the site and create the admin account. Until an admin exists, every page leads to this setup screen, and whoever opens it first becomes the admin. So finish setup right after the first deploy.
 
 To add a sample GATE-style test:
 
@@ -87,7 +87,6 @@ All settings live in `.env` (see [`.env.example`](.env.example)).
 | `FRONTEND_PORT`, `BACKEND_PORT` | | Host ports. Defaults 8080 and 4000. |
 | `DATABASE_URL` | yes | PostgreSQL connection string, with `sslmode=require` for Neon. |
 | `JWT_SECRET` | yes | Signs login tokens. At least 32 characters. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | Admin account. Password at least 12 characters. |
 | `SECRETS_KEY` | yes | 64 hex characters. Encrypts AI API keys in the database. |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | | Fallback AI keys if none is saved in Admin > Settings. |
 | `TRUST_PROXY` | | Proxy hops in front of the backend. Default 1 (nginx). |
@@ -125,7 +124,7 @@ pnpm db:up
 copy backend\.env.example backend\.env
 ```
 
-Edit `backend/.env`: set `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SECRETS_KEY`. Then:
+Edit `backend/.env`: set `JWT_SECRET` and `SECRETS_KEY`. Then:
 
 ```powershell
 pnpm --filter backend db:deploy
@@ -143,7 +142,7 @@ pnpm --filter backend seed
 pnpm dev
 ```
 
-Open http://localhost:5173.
+Open http://localhost:5173. On a fresh database it asks you to create the admin account.
 
 ### Tests
 
@@ -168,11 +167,11 @@ pnpm test:db
 
 ## Security
 
-- **Passwords.** bcrypt (cost 12), 8 to 72 bytes. Login errors are the same for an unknown email and a wrong password.
-- **Sessions.** JWT (HS256, 7 days). The user is re-read from the database on every request, so deleting or demoting a user takes effect at once. The server refuses to start with a short `JWT_SECRET` or `ADMIN_PASSWORD`.
+- **Passwords.** bcrypt (cost 12), 8 to 72 bytes (admin: at least 12). No password is kept in env files: the first admin is created on the setup screen. Login errors are the same for an unknown email and a wrong password.
+- **Sessions.** JWT (HS256, 7 days). The user is re-read from the database on every request, so deleting or demoting a user takes effect at once. The server refuses to start with a short `JWT_SECRET`.
 - **API keys.** Encrypted at rest with AES-256-GCM using `SECRETS_KEY`.
 - **Headers.** Strict CSP (same origin only, no framing), `nosniff`, HSTS in production.
-- **Rate limits.** Login and register: 10 per 15 minutes per IP. AI import: 20 per hour. API: 600 per minute.
+- **Rate limits.** Login, register and setup: 10 per 15 minutes per IP. AI import: 20 per hour. API: 600 per minute.
 - **Uploads.** PNG, JPEG, WebP and GIF only, checked by file signature. SVG is rejected.
 - **Database.** Use TLS (`sslmode=require`). Neon encrypts data at rest and offers point-in-time restore.
 - **Secrets.** Keep `SECRETS_KEY` and `JWT_SECRET` only in `.env` on the server. Changing `JWT_SECRET` logs everyone out; changing `SECRETS_KEY` means re-entering AI keys.

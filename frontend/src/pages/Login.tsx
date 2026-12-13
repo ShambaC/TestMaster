@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../api/auth.tsx";
 import "./pages.css";
 
-/** Shared card for Login + Register. `submit` throws on failure; success redirects. */
-export function AuthCard({ submit, children, footer, label = "Sign In" }: { submit: () => Promise<void>; children: ReactNode; footer: ReactNode; label?: string }) {
+/** Shared card for Login, Register and Setup. `submit` throws on failure; success redirects (to `to`, else back where the user came from). */
+export function AuthCard({ submit, children, footer, label = "Sign In", to }: { submit: () => Promise<void>; children: ReactNode; footer: ReactNode; label?: string; to?: string }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
@@ -12,7 +12,7 @@ export function AuthCard({ submit, children, footer, label = "Sign In" }: { subm
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErr(""); setBusy(true);
-    try { await submit(); nav(from, { replace: true }); }
+    try { await submit(); nav(to ?? from, { replace: true }); }
     catch (x) { setErr((x as Error).message); setBusy(false); }
   };
   return (

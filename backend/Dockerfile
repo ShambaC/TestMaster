@@ -21,5 +21,5 @@ WORKDIR /app/backend
 ENV NODE_ENV=production PORT=4000
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-# Apply pending migrations, then start. The admin account is created/updated from ADMIN_EMAIL/ADMIN_PASSWORD on start.
+# Apply pending migrations, then start. The first admin is created on the website's setup screen.
 CMD ["sh", "-c", "pnpm exec prisma migrate deploy && exec pnpm exec tsx src/index.ts"]
