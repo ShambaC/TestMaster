@@ -28,8 +28,9 @@
 
 - **Exam screen.** The TCS iON layout, measured from the live GATE 2026 mock. Question palette with the 5 statuses, Save & Next, Mark for Review & Next, Clear Response, Question Paper view, sectional timing, server-side timer with auto-submit, and the exam summary before submit.
 - **GATE virtual calculator.** Reproduces the real one key for key: checked against 83 key sequences recorded on the official calculator.
-- **Student panel.** Sign up, take tests, resume an attempt, and review results by section, topic and question, with solutions.
+- **Student panel.** Take tests, resume an attempt, and review results by section, topic and question, with solutions.
 - **Admin panel.** Build tests with MCQ, MSQ and NAT questions in Markdown and LaTeX, with images. Marking presets (JEE Main, GATE, JEE Advanced partial marking), shuffling, "attempt any N" sections, attempt limits and availability windows.
+- **Invite-only accounts.** There is no public sign-up. Admins add students on **Admin > Users** (with a generated password to hand out) and can reset passwords there.
 - **AI import.** Upload sample papers (PDF or images). The AI copies the full paper into a draft test, or builds a short topic test from it. Diagrams are cropped from the pages automatically. Works with Claude or any OpenAI-compatible API.
 - **AI from the web.** Describe the paper you want (exam, subjects, difficulty, number of questions) and the AI searches the internet for real questions and builds a draft test, with a source link in each solution.
 - **Secure by default.** Encrypted API keys, bcrypt passwords, strict CSP, rate limits and upload checks. See [Security](#security).
@@ -171,7 +172,7 @@ pnpm test:db
 - **Sessions.** JWT (HS256, 7 days). The user is re-read from the database on every request, so deleting or demoting a user takes effect at once. The server refuses to start with a short `JWT_SECRET`.
 - **API keys.** Encrypted at rest with AES-256-GCM using `SECRETS_KEY`.
 - **Headers.** Strict CSP (same origin only, no framing), `nosniff`, HSTS in production.
-- **Rate limits.** Login, register and setup: 10 per 15 minutes per IP. AI import: 20 per hour. API: 600 per minute.
+- **Rate limits.** Login and setup: 10 per 15 minutes per IP. AI import: 20 per hour. API: 600 per minute.
 - **Uploads.** PNG, JPEG, WebP and GIF only, checked by file signature. SVG is rejected.
 - **Database.** Use TLS (`sslmode=require`). Neon encrypts data at rest and offers point-in-time restore.
 - **Secrets.** Keep `SECRETS_KEY` and `JWT_SECRET` only in `.env` on the server. Changing `JWT_SECRET` logs everyone out; changing `SECRETS_KEY` means re-entering AI keys.

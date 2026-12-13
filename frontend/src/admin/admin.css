@@ -26,6 +26,7 @@
 .adm-err { color: #b42318; margin: 6px 0; } .adm-okmsg { color: #17692d; }
 .adm-warn { background: #fff4d6; border: 1px solid #f0d58a; padding: 8px 12px; border-radius: 4px; }
 .adm-hint { color: #52606d; }
+.adm-creds { background: #f5f7fa; border: 1px solid #dde3e8; padding: 8px 10px; font-size: 14px; user-select: all; }
 .adm-acts { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .adm input:not([type=checkbox]):not([type=radio]):not([type=file]), .adm select, .adm textarea { font: inherit; padding: 5px 7px; border: 1px solid #b6c0c9; border-radius: 3px; background: #fff; max-width: 100%; }
 .adm input:focus, .adm select:focus, .adm textarea:focus, .adm button:focus-visible { outline: 2px solid #147eb3; outline-offset: 1px; }

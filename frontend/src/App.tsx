@@ -5,7 +5,6 @@ import { AuthProvider, RequireAuth, useAuth } from "./api/auth.tsx";
 
 // Each file below is owned by one area: pages/* (student panel), exam/* (TCS exam UI), admin/* (admin panel).
 const Login = lazy(() => import("./pages/Login.tsx"));
-const Register = lazy(() => import("./pages/Register.tsx"));
 const Setup = lazy(() => import("./pages/Setup.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const Result = lazy(() => import("./pages/Result.tsx"));
@@ -37,7 +36,6 @@ export function App() {
           <Routes>
             <Route path="/setup" element={<Setup />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
             <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
             <Route path="/test/:testId" element={<RequireAuth><Instructions /></RequireAuth>} />
             <Route path="/attempt/:attemptId" element={<RequireAuth><ExamScreen /></RequireAuth>} />

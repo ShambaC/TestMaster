@@ -10,7 +10,6 @@ interface AuthCtx {
   needsSetup: boolean;
   setup: (name: string, email: string, password: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 const Ctx = createContext<AuthCtx>(null!);
@@ -32,7 +31,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user, loading, needsSetup,
       setup: async (name, email, password) => { done(await api<AuthResult>("/auth/setup", { body: { name, email, password } })); setNeedsSetup(false); },
       login: async (email, password) => done(await api<AuthResult>("/auth/login", { body: { email, password } })),
-      register: async (name, email, password) => done(await api<AuthResult>("/auth/register", { body: { name, email, password } })),
       logout: () => { setToken(null); setUser(null); },
     }}>{children}</Ctx.Provider>
   );

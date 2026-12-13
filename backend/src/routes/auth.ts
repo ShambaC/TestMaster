@@ -6,14 +6,14 @@ import { prisma } from "../db.ts";
 import { HttpError, requireAuth, signToken } from "../auth.ts";
 
 const r = Router();
-const COST = 12;
+export const COST = 12;
 // Compared against when the email is unknown so response time doesn't reveal which emails exist.
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", COST);
-const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 // bcrypt ignores everything past 72 bytes
 const maxBytes = (p: string) => Buffer.byteLength(p) <= 72;
-const password = z.string().min(8).refine(maxBytes, "Password must be at most 72 bytes");
-const name = z.string().trim().min(1).max(100);
+export const password = z.string().min(8).refine(maxBytes, "Password must be at most 72 bytes");
+export const name = z.string().trim().min(1).max(100);
 const needsSetup = async () => !(await prisma.user.count({ where: { role: "ADMIN" } }));
 
 const result = (u: { id: string; email: string; name: string; role: "STUDENT" | "ADMIN" }): AuthResult => ({
@@ -36,14 +36,6 @@ r.post("/setup", async (req, res) => {
     if (await tx.user.findUnique({ where: { email: b.email } })) throw new HttpError(409, "Email already registered");
     return tx.user.create({ data: { name: b.name, email: b.email, role: "ADMIN", passwordHash } });
   });
-  res.json(result(user));
-});
-
-r.post("/register", async (req, res) => {
-  const b = z.object({ name, email, password }).parse(req.body);
-  if (await needsSetup()) throw new HttpError(503, "The site is not set up yet");
-  if (await prisma.user.findUnique({ where: { email: b.email } })) throw new HttpError(409, "Email already registered");
-  const user = await prisma.user.create({ data: { name: b.name, email: b.email, passwordHash: await bcrypt.hash(b.password, COST) } });
   res.json(result(user));
 });
 

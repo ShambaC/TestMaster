@@ -11,6 +11,7 @@ const { prisma } = await import("./db.ts");
 const { signToken } = await import("./auth.ts");
 
 let server: Server, base: string, adminId: string, token: string;
+const createdIds: string[] = [];
 const email = `sec-test-${Date.now()}@example.com`;
 const assetIds: string[] = [];
 
@@ -24,7 +25,7 @@ before(async () => {
 after(async () => {
   server.close();
   await prisma.asset.deleteMany({ where: { id: { in: assetIds } } });
-  await prisma.user.deleteMany({ where: { id: adminId } });
+  await prisma.user.deleteMany({ where: { id: { in: [adminId, ...createdIds] } } });
   await prisma.$disconnect();
 });
 
@@ -40,6 +41,26 @@ test("first-run setup is closed once an admin exists", async () => {
   assert.deepEqual(await (await fetch(`${base}/api/auth/setup`)).json(), { needsSetup: false });
   const r = await fetch(`${base}/api/auth/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "X", email: `takeover-${Date.now()}@example.com`, password: "a-long-password-123" }) });
   assert.equal(r.status, 409);
+});
+
+test("no public sign-up; admins create accounts and reset passwords", async () => {
+  const post = (path: string, body: unknown, auth?: string) =>
+    fetch(`${base}/api${path}`, { method: "POST", headers: { "content-type": "application/json", ...(auth ? { Authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify(body) });
+  const student = { name: "Made By Admin", email: `made-${Date.now()}@example.com`, password: "Generated-pw-1" };
+  assert.equal((await post("/auth/register", student)).status, 404);
+  const r = await post("/admin/users", student, token);
+  assert.equal(r.status, 200);
+  const u = await r.json();
+  createdIds.push(u.id);
+  assert.equal(u.role, "STUDENT");
+  assert.equal((await post("/admin/users", student, token)).status, 409);
+  // a student cannot create accounts
+  const studentToken = signToken({ id: u.id, role: "STUDENT", name: u.name });
+  assert.equal((await post("/admin/users", { ...student, email: `x${student.email}` }, studentToken)).status, 403);
+  const put = (password: string) => fetch(`${base}/api/admin/users/${u.id}/password`, { method: "PUT", headers: { "content-type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ password }) });
+  assert.equal((await put("short")).status, 400);
+  assert.equal((await put("New-generated-pw-2")).status, 200);
+  assert.equal((await login(student.email, "New-generated-pw-2")).status, 200);
 });
 
 test("security headers", async () => {

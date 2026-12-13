@@ -1,9 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../api/auth.tsx";
 import "./pages.css";
 
-/** Shared card for Login, Register and Setup. `submit` throws on failure; success redirects (to `to`, else back where the user came from). */
+/** Shared card for Login and Setup. `submit` throws on failure; success redirects (to `to`, else back where the user came from). */
 export function AuthCard({ submit, children, footer, label = "Sign In", to }: { submit: () => Promise<void>; children: ReactNode; footer: ReactNode; label?: string; to?: string }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   return (
-    <AuthCard submit={() => login(email, password)} footer={<>New here? <Link to="/register">Create an account</Link></>}>
+    <AuthCard submit={() => login(email, password)} footer="No account? Ask the admin to create one for you.">
       <label>Email<input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></label>
       <label>Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
     </AuthCard>

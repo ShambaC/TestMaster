@@ -46,7 +46,6 @@ const authLimit = limiter(15 * 60_000, 10);
 
 app.use("/api", limiter(60_000, 600));
 app.use("/api/auth/login", authLimit);
-app.use("/api/auth/register", authLimit);
 app.post("/api/auth/setup", authLimit); // POST only: the status GET runs on every page load
 app.use(["/api/admin/ai/import", "/api/admin/ai/generate"], limiter(60 * 60_000, 20)); // one shared budget for paid AI jobs
 app.use(express.json({ limit: "10mb" }));

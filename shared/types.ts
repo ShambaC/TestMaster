@@ -39,7 +39,6 @@ export interface User {
 // ---------- auth ----------
 // GET  /auth/setup -> {needsSetup: boolean}   true until the first admin exists
 // POST /auth/setup {name,email,password(min 12)} -> AuthResult   creates the first admin; 409 once one exists
-// POST /auth/register {name,email,password} -> AuthResult
 // POST /auth/login {email,password} -> AuthResult
 // GET  /auth/me -> User
 export interface AuthResult {
@@ -110,6 +109,8 @@ export interface AdminTest extends TestSettings {
 // POST   /admin/tests/:id/duplicate -> AdminTest
 // GET    /admin/attempts?testId= -> AttemptSummary[] (all users)
 // GET    /admin/users -> (User & {createdAt:string, attempts:number})[]
+// POST   /admin/users {name,email,password} -> User   creates a student (there is no public sign-up)
+// PUT    /admin/users/:id/password {password} -> {ok}
 // PUT    /admin/users/:id {role} -> User
 // POST   /assets (multipart field "file", image/*, max 5MB) -> {id, url:"/api/assets/<id>"}   (ADMIN)
 // GET    /assets/:id -> image bytes (public, cacheable)

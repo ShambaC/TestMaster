@@ -1,10 +1,12 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { AdminSection, AdminTest, NatRange, Option } from "@tm/shared";
 import { getAiSettings, updateAiSettings } from "../lib/aiConfig.ts";
 import { snapThirds } from "@tm/shared";
 import { prisma } from "../db.ts";
 import { HttpError, requireAdmin } from "../auth.ts";
+import { COST, email, name, password } from "./auth.ts";
 import { attemptSummary, summaryInclude, testSummary } from "../lib/attempts.ts";
 
 const r = Router();
@@ -203,6 +205,23 @@ r.get("/attempts", async (req, res) => {
 r.get("/users", async (_req, res) => {
   const users = await prisma.user.findMany({ include: { _count: { select: { attempts: true } } }, orderBy: { createdAt: "desc" } });
   res.json(users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, createdAt: u.createdAt.toISOString(), attempts: u._count.attempts })));
+});
+
+// No public sign-up: admins create accounts and hand out the credentials.
+r.post("/users", async (req, res) => {
+  const b = z.object({ name, email, password }).parse(req.body);
+  if (await prisma.user.findUnique({ where: { email: b.email } })) throw new HttpError(409, "Email already registered");
+  const u = await prisma.user.create({ data: { name: b.name, email: b.email, passwordHash: await bcrypt.hash(b.password, COST) } });
+  res.json({ id: u.id, email: u.email, name: u.name, role: u.role });
+});
+
+r.put("/users/:id/password", async (req, res) => {
+  const b = z.object({ password }).parse(req.body);
+  const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!target) throw new HttpError(404, "User not found");
+  if (target.role === "ADMIN" && b.password.length < 12) throw new HttpError(400, "Admin passwords must be at least 12 characters");
+  await prisma.user.update({ where: { id: target.id }, data: { passwordHash: await bcrypt.hash(b.password, COST) } });
+  res.json({ ok: true });
 });
 
 r.put("/users/:id", async (req, res) => {
