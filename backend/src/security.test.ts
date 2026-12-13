@@ -47,7 +47,7 @@ test("no public sign-up; admins create accounts and reset passwords", async () =
   const post = (path: string, body: unknown, auth?: string) =>
     fetch(`${base}/api${path}`, { method: "POST", headers: { "content-type": "application/json", ...(auth ? { Authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify(body) });
   const student = { name: "Made By Admin", email: `made-${Date.now()}@example.com`, password: "Generated-pw-1" };
-  assert.equal((await post("/auth/register", student)).status, 404);
+  assert.ok([401, 404].includes((await post("/auth/register", student)).status)); // route gone: unknown /api paths need auth
   const r = await post("/admin/users", student, token);
   assert.equal(r.status, 200);
   const u = await r.json();
