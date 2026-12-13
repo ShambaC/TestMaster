@@ -8,6 +8,6 @@
     "test": "pnpm --filter backend exec tsx --test ../shared/scoring.test.ts src/ai/mapping.test.ts src/ai/pages.test.ts src/lib/secrets.test.ts ../frontend/src/exam/calc.test.ts ../frontend/src/admin/editorUtils.test.ts",
     "test:db": "pnpm --filter backend test:db",
     "typecheck": "pnpm --filter backend typecheck && pnpm --filter frontend typecheck",
-    "db:up": "docker compose up -d db"
+    "db:up": "docker compose -f docker-compose.dev.yml up -d db"
   }
 }

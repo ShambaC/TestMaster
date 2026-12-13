@@ -2,3 +2,9 @@ packages:
   - shared
   - backend
   - frontend
+
+# Let these run their install scripts (Prisma downloads its migration engine; esbuild checks its binary).
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
+  - esbuild
