@@ -47,6 +47,7 @@ ${TYPES}
 
 ## Answers and solutions
 - If an answer key or solutions are present anywhere in the files, use them and set answerSource "KEY". Do not "correct" the key.
+- A paper may come with a separate answer-key file (the file list says which key belongs to which paper). Its pages hold no questions: match its entries to that paper's questions by question number (and by section, if the key lists sections), and never use one paper's key for another paper. Official GATE keys are tables of Q. No., session, question type (MCQ/MSQ/NAT), section, key/range and marks: follow the key's question type and marks, read a NAT range such as "1.50 to 1.60" as min 1.5 and max 1.6, and an MSQ key such as "A;C" as options A and C. If the key says MTA (marks to all) or drops a question, solve it yourself, set answerSource "AI_SOLVED" and begin the solution with "Official key: marks to all."
 - Otherwise solve the question carefully, check your answer, and set answerSource "AI_SOLVED".
 - Always write a concise worked solution (2-4 lines: the key idea and the main steps). Keep it short; long papers must fit in one response.
 - topic: a short chapter-level topic, e.g. "Rotational Motion", "Chemical Equilibrium", "Definite Integration".
@@ -105,8 +106,20 @@ export function webPrompt(p: AiImportParams): string {
 }
 
 /** The user turn's text, placed after the file blocks. */
-export function userPrompt(p: AiImportParams, fileNames: string[]): string {
-  const lines = [`Files, in page order: ${fileNames.map((n, i) => `${i + 1}. ${n}`).join("; ")}.`, ""];
+/** One uploaded question paper with its page range ("pages 1-12") and optional separate answer key. */
+export interface Source {
+  paper: string;
+  pages: string;
+  key?: string;
+  keyPages?: string;
+}
+
+export function userPrompt(p: AiImportParams, sources: Source[]): string {
+  const lines = ["Files, in page order:"];
+  sources.forEach((s, i) =>
+    lines.push(`- Paper ${i + 1}: ${JSON.stringify(s.paper)}, ${s.pages}.` + (s.key ? ` Its answer key: ${JSON.stringify(s.key)}, ${s.keyPages}.` : "")),
+  );
+  lines.push("");
   if (p.mode === "FULL") {
     lines.push(
       "Mode: FULL. Reproduce the whole paper as a test. Include EVERY question, in the original order. Do not skip, merge, split or reorder questions, and do not add questions of your own.",

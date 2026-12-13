@@ -63,6 +63,31 @@ test("no public sign-up; admins create accounts and reset passwords", async () =
   assert.equal((await login(student.email, "New-generated-pw-2")).status, 200);
 });
 
+test("AI import: an answer key needs its paper; FULL takes one paper", async () => {
+  // validation runs after the AI config is resolved, so give it a key; no request reaches a provider
+  const saved = { a: process.env.ANTHROPIC_API_KEY, o: process.env.OPENAI_API_KEY };
+  process.env.ANTHROPIC_API_KEY = process.env.OPENAI_API_KEY = "sk-test-not-used";
+  try {
+    const pdf = () => new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46])], { type: "application/pdf" });
+    const send = async (fields: Record<string, string>, files: string[]) => {
+      const fd = new FormData();
+      for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+      for (const f of files) fd.append(f, pdf(), `${f}.pdf`);
+      const r = await fetch(`${base}/api/admin/ai/import`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: fd });
+      return { status: r.status, error: ((await r.json()) as { error?: string }).error ?? "" };
+    };
+    const keyOnly = await send({ mode: "TOPIC" }, ["paper0", "key1"]);
+    assert.equal(keyOnly.status, 400);
+    assert.match(keyOnly.error, /key1\.pdf has no question paper/);
+    const twoFull = await send({ mode: "FULL" }, ["paper0", "paper1"]);
+    assert.equal(twoFull.status, 400);
+    assert.match(twoFull.error, /FULL mode takes one question paper/);
+    assert.equal((await send({ mode: "TOPIC" }, ["files"])).status, 400); // the old multi-file field is gone
+  } finally {
+    for (const [k, v] of [["ANTHROPIC_API_KEY", saved.a], ["OPENAI_API_KEY", saved.o]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
+
 test("security headers", async () => {
   const r = await fetch(`${base}/api/health`);
   assert.match(r.headers.get("content-security-policy")!, /default-src 'self'.*frame-ancestors 'none'/);

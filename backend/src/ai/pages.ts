@@ -15,6 +15,7 @@ const MAX_REQUEST_B64 = 64 * 1024 * 1024; // the Claude API caps a request at 12
 
 export interface Page {
   n: number; // 1-based across all files
+  file: number; // index of the upload it came from
   width: number; // model image size
   height: number;
   jpeg: Buffer; // model image
@@ -129,7 +130,7 @@ export async function renderPages(files: Upload[], onProgress: (p: string) => un
             .trim()
             .slice(0, MAX_TEXT);
           page.cleanup();
-          pages.push({ n: pages.length + 1, width, height, jpeg, text, hires, hiresW, hiresH });
+          pages.push({ n: pages.length + 1, file: i, width, height, jpeg, text, hires, hiresW, hiresH });
           b64 += jpeg.length * 1.34;
         }
       } else {
@@ -143,7 +144,7 @@ export async function renderPages(files: Upload[], onProgress: (p: string) => un
         const [hiresW, hiresH] = hiresSize(img.width, img.height, 1);
         const jpeg = await drawScaled(img, width, height).encode("jpeg", 90);
         const hires = await drawScaled(img, hiresW, hiresH).encode("png");
-        pages.push({ n: pages.length + 1, width, height, jpeg, text: "", hires, hiresW, hiresH });
+        pages.push({ n: pages.length + 1, file: i, width, height, jpeg, text: "", hires, hiresW, hiresH });
         b64 += jpeg.length * 1.34;
       }
       if (b64 > MAX_REQUEST_B64) throw new Error("Files too large for one request; split them and import parts separately");

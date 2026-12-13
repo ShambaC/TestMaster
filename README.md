@@ -31,7 +31,7 @@
 - **Student panel.** Take tests, resume an attempt, and review results by section, topic and question, with solutions.
 - **Admin panel.** Build tests with MCQ, MSQ and NAT questions in Markdown and LaTeX, with images. Marking presets (JEE Main, GATE, JEE Advanced partial marking), shuffling, "attempt any N" sections, attempt limits and availability windows.
 - **Invite-only accounts.** There is no public sign-up. Admins add students on **Admin > Users** (with a generated password to hand out) and can reset passwords there.
-- **AI import.** Upload sample papers (PDF or images). The AI copies the full paper into a draft test, or builds a short topic test from it. Diagrams are cropped from the pages automatically. Works with Claude or any OpenAI-compatible API.
+- **AI import.** Upload sample papers (PDF or images), each with its official answer key if that is a separate file. The AI copies the full paper into a draft test, or builds a short topic test from one or more papers. Diagrams are cropped from the pages automatically. Works with Claude or any OpenAI-compatible API.
 - **AI from the web.** Describe the paper you want (exam, subjects, difficulty, number of questions) and the AI searches the internet for real questions and builds a draft test, with a source link in each solution.
 - **Secure by default.** Encrypted API keys, bcrypt passwords, strict CSP, rate limits and upload checks. See [Security](#security).
 
@@ -101,7 +101,13 @@ Open **Admin > Settings** and pick a provider:
 
 After entering a key, click **Fetch available models** to pick the model from the provider's list. One model is used for every AI task.
 
-The server renders each PDF page to an image and sends it with the page text. The model calls a `crop_figure` tool to cut each diagram out of the page, checks the crop, and puts it in the question. It finishes by calling `submit_paper` with the whole paper. Only a figure it cannot crop is flagged for you to upload. Up to 60 pages per import.
+The server renders each PDF page to an image and sends it with the page text. The model calls a `crop_figure` tool to cut each diagram out of the page, checks the crop, and puts it in the question. It finishes by calling `submit_paper` with the whole paper. Only a figure it cannot crop is flagged for you to upload. Up to 60 pages per import, answer keys included.
+
+### Papers with a separate answer key
+
+Some papers publish the official key as its own PDF (GATE does, with one key per paper and set). On **Admin > AI Import**, add the key in the **Answer key** slot next to its paper. The AI takes the answers, question types and marks from the key instead of solving the questions, and marks them as from the key. A question the key gives marks to all (MTA) is solved by the AI and noted in its solution.
+
+**FULL** takes one paper. **TOPIC** takes up to 10: add them one at a time with **Add another paper**, each with its own key, so every key stays with the right paper.
 
 ### Generate a paper from the web
 

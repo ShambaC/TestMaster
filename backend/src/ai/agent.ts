@@ -1,18 +1,18 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { z } from "zod";
-import type { AiImportParams } from "@tm/shared";
+import type { AiImportFile, AiImportParams } from "@tm/shared";
 import type { AiConfig } from "../lib/aiConfig.ts";
 import { prisma } from "../db.ts";
 import { paperJsonSchema, paperSchema, type Paper } from "./mapping.ts";
-import { SYSTEM_PROMPT, userPrompt, webPrompt, webSystemPrompt } from "./prompt.ts";
+import { SYSTEM_PROMPT, userPrompt, webPrompt, webSystemPrompt, type Source } from "./prompt.ts";
 import { cropFigure, type Page } from "./pages.ts";
 
 export const MAX_TURNS = 40;
 export const MAX_CROPS = 100;
 const MAX_SUBMIT_RETRIES = 2;
 
-type Params = AiImportParams & { fileNames: string[] };
+type Params = AiImportParams & { fileNames: string[]; files?: AiImportFile[] };
 const BAD_JSON = Symbol("bad json");
 interface Call {
   id: string;
@@ -311,8 +311,23 @@ function openaiProvider(cfg: AiConfig, req: OpenAIReq, call?: OpenAICall): Provi
  * Runs the tool-calling import. Crops are saved as Asset rows and their ids pushed to `assets`
  * (also on failure, so the caller can delete them). `call` replaces the provider request (tests).
  */
+const pageRange = (pages: Page[], file: number) => {
+  const ns = pages.filter((p) => p.file === file).map((p) => p.n);
+  return ns.length > 1 ? `pages ${ns[0]}-${ns.at(-1)}` : `page ${ns[0]}`;
+};
+
+/** Pairs each paper with its key and page ranges. Uploads are in the order paper 1, its key, paper 2, its key, ... */
+export function sources(pages: Page[], params: Params): Source[] {
+  let file = 0;
+  return (params.files ?? params.fileNames.map((paper): AiImportFile => ({ paper }))).map((f) => ({
+    paper: f.paper,
+    pages: pageRange(pages, file++),
+    ...(f.key ? { key: f.key, keyPages: pageRange(pages, file++) } : {}),
+  }));
+}
+
 export function runImport(cfg: AiConfig, pages: Page[], params: Params, onProgress: (p: string) => unknown, assets: string[], call?: AnthropicCall | OpenAICall): Promise<Paper> {
-  const text = userPrompt(params, params.fileNames);
+  const text = userPrompt(params, sources(pages, params));
   let provider: Provider;
   if (cfg.provider === "anthropic") {
     const content = pages.flatMap((p): Anthropic.ContentBlockParam[] => [

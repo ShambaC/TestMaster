@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
-import type { AiImportParams, AiJob } from "@tm/shared";
+import type { AiImportFile, AiImportParams, AiJob } from "@tm/shared";
 import { prisma } from "../db.ts";
 import { HttpError, requireAdmin } from "../auth.ts";
 import { getAiConfig, type AiConfig } from "../lib/aiConfig.ts";
@@ -14,12 +14,14 @@ const r = Router();
 r.use(requireAdmin);
 
 const MIMES = ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"];
+const MAX_PAPERS = 10;
+// paperN plus its optional answer key keyN, one file each, so the admin decides which key belongs to which paper
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024, files: 10 },
+  limits: { fileSize: 20 * 1024 * 1024, files: MAX_PAPERS * 2 },
   fileFilter: (_req, f, cb) =>
     MIMES.includes(f.mimetype) ? cb(null, true) : cb(new HttpError(400, `Unsupported file type: ${f.originalname}`)),
-}).array("files", 10);
+}).fields(Array.from({ length: MAX_PAPERS }, (_, i) => [{ name: `paper${i}`, maxCount: 1 }, { name: `key${i}`, maxCount: 1 }]).flat());
 
 const num = z.coerce.number().int().positive();
 const paramsSchema = z.object({
@@ -56,11 +58,22 @@ r.post("/import", async (req: Request, res: Response) => {
   await new Promise<void>((ok, fail) =>
     upload(req, res, (e: unknown) => (e instanceof multer.MulterError ? fail(new HttpError(400, e.message)) : e ? fail(e) : ok())),
   );
-  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
-  if (!files.length) throw new HttpError(400, "Upload at least one PDF or image");
+  const got = (req.files ?? {}) as Record<string, Express.Multer.File[] | undefined>;
+  const entries: { paper: Express.Multer.File; key?: Express.Multer.File }[] = [];
+  for (let i = 0; i < MAX_PAPERS; i++) {
+    const paper = got[`paper${i}`]?.[0], key = got[`key${i}`]?.[0];
+    if (key && !paper) throw new HttpError(400, `Answer key ${key.originalname} has no question paper`);
+    if (paper) entries.push({ paper, key });
+  }
+  if (!entries.length) throw new HttpError(400, "Upload a question paper (PDF or image)");
   // Empty form fields would coerce to 0.
   const fields = Object.fromEntries(Object.entries(req.body ?? {}).filter(([, v]) => v !== ""));
-  const params = { ...paramsSchema.parse(fields), fileNames: files.map((f) => f.originalname) };
+  const parsed = paramsSchema.parse(fields);
+  if (parsed.mode === "FULL" && entries.length > 1) throw new HttpError(400, "FULL mode takes one question paper. Use TOPIC mode for several.");
+  // upload order: paper 1, its key, paper 2, its key, ... (runImport relies on it)
+  const files = entries.flatMap((e) => (e.key ? [e.paper, e.key] : [e.paper]));
+  const pairs: AiImportFile[] = entries.map((e) => ({ paper: e.paper.originalname, ...(e.key ? { key: e.key.originalname } : {}) }));
+  const params = { ...parsed, fileNames: files.map((f) => f.originalname), files: pairs };
   const job = await prisma.aiJob.create({ data: { mode: params.mode, params } });
   active.add(job.id);
   res.json(toJob(job));
@@ -116,7 +129,7 @@ r.get("/jobs/:id", async (req, res) => {
   res.json(toJob(job));
 });
 
-async function run(id: string, files: Express.Multer.File[], params: AiImportParams & { fileNames: string[] }, cfg: AiConfig, assets: string[]) {
+async function run(id: string, files: Express.Multer.File[], params: AiImportParams & { fileNames: string[]; files?: AiImportFile[] }, cfg: AiConfig, assets: string[]) {
   const progress = (p: string) => prisma.aiJob.update({ where: { id }, data: { progress: p } });
   await prisma.aiJob.update({ where: { id }, data: { status: "RUNNING", progress: "Reading files…" } });
   const pages = await renderPages(files, progress);

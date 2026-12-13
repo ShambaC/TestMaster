@@ -5,7 +5,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type OpenAI from "openai";
 import { prisma } from "../db.ts";
 import type { AiConfig } from "../lib/aiConfig.ts";
-import { MAX_TURNS, WEB_UNSUPPORTED, errorMessage, runGenerate, runImport, type AnthropicCall, type OpenAICall } from "./agent.ts";
+import { MAX_TURNS, WEB_UNSUPPORTED, errorMessage, runGenerate, runImport, sources, type AnthropicCall, type OpenAICall } from "./agent.ts";
+import { userPrompt } from "./prompt.ts";
 import { toTestCreate, type Paper } from "./mapping.ts";
 import { renderPages, type Page } from "./pages.ts";
 import { tinyPdf } from "./pages.test.ts";
@@ -37,6 +38,19 @@ const rect = () => {
   const s = pages[0].width / 595;
   return { page: 1, x0: 100 * s, y0: 392 * s, x1: 300 * s, y1: 542 * s, label: "Q1 figure" };
 };
+
+test("separate answer keys are paired with their own paper in the prompt", async () => {
+  const pdf = (originalname: string) => ({ originalname, mimetype: "application/pdf", buffer: tinyPdf() });
+  const three = await renderPages([pdf("p1.pdf"), pdf("k1.pdf"), pdf("p2.pdf")]);
+  const p = { mode: "TOPIC" as const, fileNames: ["p1.pdf", "k1.pdf", "p2.pdf"], files: [{ paper: "p1.pdf", key: "k1.pdf" }, { paper: "p2.pdf" }] };
+  const src = sources(three, p);
+  assert.deepEqual(src, [{ paper: "p1.pdf", pages: "page 1", key: "k1.pdf", keyPages: "page 2" }, { paper: "p2.pdf", pages: "page 3" }]);
+  const text = userPrompt(p, src);
+  assert.match(text, /^- Paper 1: "p1\.pdf", page 1\. Its answer key: "k1\.pdf", page 2\.$/m);
+  assert.match(text, /^- Paper 2: "p2\.pdf", page 3\.$/m);
+  // jobs from before answer keys (fileNames only) still describe their files
+  assert.deepEqual(sources(three.slice(0, 1), { mode: "FULL", fileNames: ["old.pdf"] }), [{ paper: "old.pdf", pages: "page 1" }]);
+});
 
 test("anthropic: crop, check the crop, submit; invented URLs are stripped", async () => {
   const progress: string[] = [];

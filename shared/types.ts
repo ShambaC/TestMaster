@@ -115,7 +115,8 @@ export interface AdminTest extends TestSettings {
 // POST   /assets (multipart field "file", image/*, max 5MB) -> {id, url:"/api/assets/<id>"}   (ADMIN)
 // GET    /assets/:id -> image bytes (public, cacheable)
 // GET    /admin/settings -> AiSettings ; PUT /admin/settings AiSettingsUpdate -> AiSettings
-// POST   /admin/ai/import (multipart: files[] pdf/png/jpg/webp up to 20MB each, + fields of AiImportParams) -> AiJob
+// POST   /admin/ai/import (multipart: paper0..paper9 + optional key0..key9, one pdf/png/jpg/webp each up to 20MB, + fields of AiImportParams) -> AiJob
+//        keyN is the official answer key for paperN. FULL takes paper0 only.
 // POST   /admin/ai/generate AiImportParams (mode WEB, prompt) -> AiJob   (AI writes a paper from web search)
 // POST   /admin/ai/models AiModelsRequest -> {models: string[]}   (unsaved key/base URL allowed)
 // GET    /admin/ai/jobs -> AiJob[] ; GET /admin/ai/jobs/:id -> AiJob
@@ -152,11 +153,16 @@ export interface AiImportParams {
   durationMin?: number;
   notes?: string; // free-text extra instructions for the AI (marking scheme, answer key location...)
 }
+/** One uploaded question paper and its optional separate answer key (file names). */
+export type AiImportFile = {
+  paper: string;
+  key?: string;
+}; // a type, not an interface, so Prisma accepts it as JSON
 export interface AiJob {
   id: string;
   status: "PENDING" | "RUNNING" | "DONE" | "FAILED";
   mode: AiImportParams["mode"];
-  params: AiImportParams & { fileNames: string[] }; // fileNames is [] for WEB
+  params: AiImportParams & { fileNames: string[]; files?: AiImportFile[] }; // fileNames is [] for WEB; files is absent on jobs from before answer keys
   error: string | null;
   progress: string | null; // current step while RUNNING, e.g. "Cropped figure 7"
   testId: string | null;
