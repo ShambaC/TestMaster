@@ -31,7 +31,7 @@
 - **Student panel.** Take tests, resume an attempt, and review results by section, topic and question, with solutions.
 - **Admin panel.** Build tests with MCQ, MSQ and NAT questions in Markdown and LaTeX, with images. Marking presets (JEE Main, GATE, JEE Advanced partial marking), shuffling, "attempt any N" sections, attempt limits and availability windows.
 - **Invite-only accounts.** There is no public sign-up. Admins add students on **Admin > Users** (with a generated password to hand out) and can reset passwords there.
-- **AI import.** Upload sample papers (PDF or images), each with its official answer key if that is a separate file. The AI copies the full paper into a draft test, or builds a short topic test from one or more papers. Diagrams are cropped from the pages automatically. Works with Claude or any OpenAI-compatible API.
+- **AI import.** Upload sample papers (a PDF, or an image for a one-page paper), each with its official answer key if that is a separate file. The AI copies the full paper into a draft test, or builds a short topic test from one or more papers. Diagrams are cropped from the pages automatically. Works with Claude or any OpenAI-compatible API.
 - **AI from the web.** Describe the paper you want (exam, subjects, difficulty, number of questions) and the AI searches the internet for real questions and builds a draft test, with a source link in each solution.
 - **Secure by default.** Encrypted API keys, bcrypt passwords, strict CSP, rate limits and upload checks. See [Security](#security).
 
